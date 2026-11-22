@@ -22,12 +22,16 @@ test('顶部导航使用语义文本、清晰选中态和移动端滚动布局',
   assert.match(refresh, /\.workflow-nav\{grid-column:1\/-1;grid-row:2;justify-content:flex-start;overflow-x:auto/)
 })
 
-test('音乐工作室使用自适应工作区与真实的 Agent 区域标题', () => {
-  assert.match(app, /className="project-identity"/)
+test('音乐工作室使用自适应三栏工作台与真实的 Agent 区域标题', () => {
+  assert.match(app, /className="project-rail-header"/)
   assert.match(app, /className="inspector-heading"/)
+  assert.match(app, /className="inspector-mode-strip"/)
+  assert.match(app, /className="studio-status"/)
   assert.match(app, /AI 编排助手/)
   assert.doesNotMatch(app, /className="inspector-tabs"/)
-  assert.match(refresh, /\.studio-shell\{[\s\S]*height:calc\(100vh - 218px\);[\s\S]*min-height:720px/)
-  assert.match(refresh, /grid-template-areas:"tracks arrangement" "tracks piano" "inspector inspector"/)
-  assert.match(refresh, /grid-template-areas:"tracks" "arrangement" "piano" "inspector"/)
+  assert.match(refresh, /\.studio-shell\{[\s\S]*height:calc\(100vh - 310px\);[\s\S]*min-height:680px/)
+  assert.match(refresh, /\.studio-workspace>\.cloud-bar>\.setting-row\{min-height:56px/)
+  assert.match(refresh, /grid-template-areas:"tracks commandbar inspector" "tracks arrangement inspector" "tracks piano inspector"/)
+  assert.match(refresh, /grid-template-areas:"tracks commandbar" "tracks arrangement" "tracks piano" "inspector inspector"/)
+  assert.match(refresh, /grid-template-areas:"tracks" "commandbar" "arrangement" "piano" "inspector"/)
 })

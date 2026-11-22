@@ -210,9 +210,38 @@ function Studio({ project, history, undoHistory, redoHistory, playing, play, sto
   const duration = projectDuration(project)
   const time = (value: number) => `00:${Math.floor(value).toString().padStart(2, '0')}`
   return <section className="page studio-workspace">
-    <div className="studio-commandbar concept-panel"><div className="project-identity"><small>当前工程</small><strong>{project.title}</strong><span>游戏 BGM · 可编辑工程</span></div><HistoryBar state={history} undo={undoHistory} redo={redoHistory} /><div className="transport"><button className="transport-play" onClick={playing ? stop : play} aria-label={playing ? '停止播放' : '播放工程'}>{playing ? 'Ⅱ' : '▶'}</button><strong className="transport-time">{time(playhead)}.{Math.floor(playhead % 1 * 10)} / {time(duration)}</strong><input aria-label="工程播放位置" type="range" min="0" max={duration} step="0.01" value={playhead} onChange={event => seek(Number(event.target.value))} /></div><div className="project-facts"><span><strong>{project.tempo}</strong>BPM</span><span><strong>4 / 4</strong>拍号</span><span><strong>{project.key}</strong>调式</span></div></div>
-    <div className="studio-shell"><div className="studio-arrangement concept-panel"><div className="workspace-label"><strong>编排时间线</strong><span>拖动、裁剪与分割片段</span></div><Timeline project={project} playhead={playhead} activeTrackId={activeTrackId} seek={seek} editClips={editClips} selectTrack={selectTrack} /></div><div className="studio-piano concept-panel"><PianoRoll project={project} playhead={playhead} trackId={activeTrackId} onTrackChange={selectTrack} updateTrack={updateTrack} /></div><div className="studio-tracks concept-panel"><TrackList project={project} activeTrackId={activeTrackId} quickAddTrack={quickAddTrack} loading={loading} onSelect={selectTrack} onPatch={updateTrack} onInstrument={changeInstrument} onAdd={addTrack} onDuplicate={copyTrack} onRemove={removeTrack} onMove={shiftTrack} onRename={renameTrack} /></div><aside className="studio-inspector concept-panel"><div className="inspector-heading"><div><small>AI 编排助手</small><strong>Agent 工作区</strong></div><span>建议 · 执行 · 审批</span></div><div className="agent-card"><strong>声音编排建议</strong><p>游戏简报与声音方向会作为生成约束，候选工程在审批前不会覆盖当前工程。</p><div className="agent-prompt"><textarea value={instruction} onChange={event => setInstruction(event.target.value)} placeholder="让第 2 段更紧张，加入低沉的冲击声…" /><button onClick={submit} disabled={loading}>{loading ? 'Run 执行中…' : '创建 Agent Run'}</button></div></div><AgentTracePanel controller={agentRun} /><AgentReviewPanel controller={agentRun} onApproved={applyApprovedAgentProject} onRejected={rejectAgentProject} /><label className="inspector-range"><span>主输出</span><output>{Math.round((project.masterGain ?? .9) * 100)}%</output><input aria-label="主音量" type="range" min="0" max="1" step="0.01" value={project.masterGain ?? .9} onChange={event => updateMasterGain(Number(event.target.value))} /></label><button className="secondary wide" onClick={generateMusic} disabled={musicLoading}>{musicLoading ? '生成中…' : '生成可编辑工程'}</button></aside></div>
-    <CloudBar {...cloud} /><div className="studio-bottom"><span>● 自动保存完成 · 所有修改可撤销</span><div className="export-actions"><button className="secondary" onClick={openProject}>打开</button><button className="secondary" onClick={saveProject}>保存</button><button className="secondary" onClick={exportMidi}>导出 MIDI</button><button className="secondary" onClick={exportWav}>导出 WAV</button><button className="primary" onClick={exportMp3}>导出 MP3</button></div></div>
+    <div className="studio-shell">
+      <div className="studio-tracks concept-panel">
+        <div className="project-rail-header">
+          <small>当前工程</small>
+          <strong>{project.title}</strong>
+          <span>游戏 BGM · 可编辑工程</span>
+        </div>
+        <TrackList project={project} activeTrackId={activeTrackId} quickAddTrack={quickAddTrack} loading={loading} onSelect={selectTrack} onPatch={updateTrack} onInstrument={changeInstrument} onAdd={addTrack} onDuplicate={copyTrack} onRemove={removeTrack} onMove={shiftTrack} onRename={renameTrack} />
+      </div>
+      <div className="studio-commandbar concept-panel">
+        <HistoryBar state={history} undo={undoHistory} redo={redoHistory} />
+        <div className="transport"><button className="transport-play" onClick={playing ? stop : play} aria-label={playing ? '停止播放' : '播放工程'}>{playing ? 'Ⅱ' : '▶'}</button><strong className="transport-time">{time(playhead)}.{Math.floor(playhead % 1 * 10)} / {time(duration)}</strong><input aria-label="工程播放位置" type="range" min="0" max={duration} step="0.01" value={playhead} onChange={event => seek(Number(event.target.value))} /></div>
+        <div className="project-facts"><span><strong>{project.tempo}</strong>BPM</span><span><strong>4 / 4</strong>拍号</span><span><strong>{project.key}</strong>调式</span></div>
+      </div>
+      <div className="studio-arrangement concept-panel"><div className="workspace-label"><strong>编排时间线</strong><span>拖动、裁剪与分割片段</span></div><Timeline project={project} playhead={playhead} activeTrackId={activeTrackId} seek={seek} editClips={editClips} selectTrack={selectTrack} /></div>
+      <div className="studio-piano concept-panel"><PianoRoll project={project} playhead={playhead} trackId={activeTrackId} onTrackChange={selectTrack} updateTrack={updateTrack} /></div>
+      <aside className="studio-inspector concept-panel">
+        <div className="inspector-heading"><div><small>AI 编排助手</small><strong>Agent 工作区</strong></div><span>建议 · 执行 · 审批</span></div>
+        <div className="inspector-mode-strip"><span className="active">协作编排</span><span>任务记录</span></div>
+        <div className="agent-card"><strong>声音编排建议</strong><p>游戏简报与声音方向会作为生成约束，候选工程在审批前不会覆盖当前工程。</p><div className="agent-prompt"><textarea value={instruction} onChange={event => setInstruction(event.target.value)} placeholder="让第 2 段更紧张，加入低沉的冲击声…" /><button onClick={submit} disabled={loading}>{loading ? 'Run 执行中…' : '创建 Agent Run'}</button></div></div>
+        <AgentTracePanel controller={agentRun} />
+        <AgentReviewPanel controller={agentRun} onApproved={applyApprovedAgentProject} onRejected={rejectAgentProject} />
+        <label className="inspector-range"><span>主输出</span><output>{Math.round((project.masterGain ?? .9) * 100)}%</output><input aria-label="主音量" type="range" min="0" max="1" step="0.01" value={project.masterGain ?? .9} onChange={event => updateMasterGain(Number(event.target.value))} /></label>
+        <button className="secondary wide" onClick={generateMusic} disabled={musicLoading}>{musicLoading ? '生成中…' : '生成可编辑工程'}</button>
+      </aside>
+    </div>
+    <CloudBar {...cloud} />
+    <div className="studio-bottom">
+      <div className="studio-status"><strong>工程就绪</strong><span>{duration.toFixed(1)}s · {project.tracks.length} 条轨道 · {project.key} · {project.tempo} BPM</span></div>
+      <div className="project-file-actions"><button className="secondary" onClick={openProject}>打开工程</button><button className="secondary" onClick={saveProject}>保存工程</button></div>
+      <div className="export-actions"><button className="secondary" onClick={exportMidi}>导出 MIDI</button><button className="secondary" onClick={exportWav}>导出 WAV</button><button className="primary" onClick={exportMp3}>导出 MP3</button></div>
+    </div>
   </section>
 }
 type SoundControlsProps = { preview: () => void; text: string; setText: (v: string) => void; ready: boolean; plan: SoundPlan | null; audio: GeneratedAudio | null; mixer: { length: number; density: number; brightness: number; space: number; compact: number }; setMixer: React.Dispatch<React.SetStateAction<{ length: number; density: number; brightness: number; space: number; compact: number }>>; generate: () => void; generateReal: () => void; soundLoading: boolean; add: () => void }

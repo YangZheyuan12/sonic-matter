@@ -47,7 +47,7 @@ export default function TrackList({ project, activeTrackId, quickAddTrack, loadi
   const midiPresets = INSTRUMENT_PRESETS.filter(preset => preset.kind === 'midi')
 
   return <aside className="track-list">
-    <div className="paneltitle"><span>TRACKS</span><span>{project.tracks.length} LAYERS</span></div>
+    <div className="paneltitle"><span>轨道</span><span>{project.tracks.length} 层</span></div>
     {project.tracks.map((track, index) => {
       const preset = presetFor(track.instrument)
       const value = preset?.label ?? track.instrument
