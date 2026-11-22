@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
 const css = readFileSync(new URL('../concept-ui.css', import.meta.url), 'utf8')
+const baseCss = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
 const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8')
 const header = readFileSync(new URL('../app/WorkflowHeader.tsx', import.meta.url), 'utf8')
 const refresh = css.split('2026 interface refresh:')[1] ?? ''
@@ -13,7 +14,14 @@ test('界面使用统一的可读字号与控件变量', () => {
   }
   assert.match(refresh, /\.app p\{font-size:var\(--type-body\)\}/)
   assert.match(refresh, /\.app button,.app input,.app select,.app textarea\{font-size:var\(--type-label\)\}/)
-  assert.match(refresh, /:root\[data-font-size="compact"\]\{font-size:15px\}/)
+  assert.match(css, /--type-caption:\.875rem/)
+  assert.match(css, /--type-label:1rem/)
+  assert.match(css, /--type-body:1\.0625rem/)
+  assert.match(refresh, /:root\[data-font-size="compact"\]\{font-size:16px\}/)
+  assert.match(baseCss, /:root\[data-font-size="default"\]\{font-size:17px\}/)
+  assert.match(baseCss, /:root\[data-font-size="large"\]\{font-size:19px\}/)
+  assert.match(refresh, /\.app span,\.app label,\.app time,\.app output,\.app code,\.app dt,\.app dd\{font-size:var\(--type-caption\)\}/)
+  assert.match(refresh, /\.app strong,\.app b\{font-size:var\(--type-label\)\}/)
 })
 
 test('顶部导航使用语义文本、清晰选中态和移动端滚动布局', () => {

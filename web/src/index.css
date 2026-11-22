@@ -9,9 +9,9 @@
 :root[data-font="sans"]{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
 :root[data-font="serif"]{font-family:"Noto Serif SC","Songti SC",Georgia,serif}
 :root[data-font="mono"]{font-family:"Cascadia Code","SFMono-Regular",Consolas,monospace}
-:root[data-font-size="compact"]{font-size:14px}
-:root[data-font-size="default"]{font-size:16px}
-:root[data-font-size="large"]{font-size:18px}
+:root[data-font-size="compact"]{font-size:16px}
+:root[data-font-size="default"]{font-size:17px}
+:root[data-font-size="large"]{font-size:19px}
 :root[data-motion="reduced"] *{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important}
 :root[data-theme="light"]{color:#191a25;background:#f3f5f8;--bg:#f3f5f8;--line:rgba(30,35,58,.15);--muted:#656b7c;--cyan:#087aa8;--purple:#6752b9;--pink:#c64c6b}
 :root[data-theme="light"] body{background:#f3f5f8}

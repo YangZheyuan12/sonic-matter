@@ -10,12 +10,12 @@
   --concept-pink:#ff78ad;
   --concept-green:#5ee7ae;
   --font-sans:Inter,"PingFang SC","Microsoft YaHei",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --type-caption:.8125rem;
-  --type-label:.875rem;
-  --type-body:1rem;
-  --type-title:1.25rem;
-  --type-page:clamp(2.25rem,4vw,3rem);
-  --control-height:2.625rem;
+  --type-caption:.875rem;
+  --type-label:1rem;
+  --type-body:1.0625rem;
+  --type-title:1.375rem;
+  --type-page:clamp(2.5rem,4vw,3.25rem);
+  --control-height:2.75rem;
 }
 body{background:var(--concept-bg)}
 .app{min-height:100vh;background:radial-gradient(circle at 62% 0,rgba(73,47,154,.17),transparent 36%),linear-gradient(180deg,#070a16,#07101d)}
@@ -72,12 +72,16 @@ body{background:var(--concept-bg)}
 
 /* 2026 interface refresh: one readable type scale, a clearer workflow header and a roomier DAW. */
 :root{font-family:var(--font-sans)}
-:root[data-font-size="compact"]{font-size:15px}
+:root[data-font-size="compact"]{font-size:16px}
 body{font-size:var(--type-body);line-height:1.6}
 button,input,select,textarea{font:inherit}
 .app p{font-size:var(--type-body)}
 .app small{font-size:var(--type-caption)}
 .app button,.app input,.app select,.app textarea{font-size:var(--type-label)}
+.app span,.app label,.app time,.app output,.app code,.app dt,.app dd{font-size:var(--type-caption)}
+.app strong,.app b{font-size:var(--type-label)}
+.app h2{font-size:var(--type-title)}
+.app h3{font-size:1.1875rem}
 .app :focus-visible{outline:2px solid var(--concept-cyan);outline-offset:3px}
 .app .paneltitle span,.app .concept-intro small{font-size:var(--type-caption)}
 .concept-intro h1{font-size:var(--type-page)}
