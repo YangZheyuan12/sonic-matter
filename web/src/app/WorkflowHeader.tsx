@@ -27,9 +27,8 @@ export default function WorkflowHeader({ page, definitionStep, agentMode, go, se
   return <header className="workflow-header">
     <button className="brand" onClick={() => go('explore')} aria-label="返回首页"><span>S</span><strong>SONIC / MATTER</strong></button>
     <nav className="workflow-nav" aria-label="创作工作流">
-      {workflowItems.map(item => <button key={item.id} className={active === item.id ? 'active' : ''} aria-current={active === item.id ? 'step' : undefined} onClick={() => open(item.id)}><i />{item.label}</button>)}
+      {workflowItems.map(item => <button key={item.id} className={active === item.id ? 'active' : ''} aria-current={active === item.id ? 'step' : undefined} onClick={() => open(item.id)}><i aria-hidden="true" /><span>{item.label}</span></button>)}
     </nav>
     <div className="header-actions"><span className="project-state"><b>●</b>{state}</span><button className={`my-button${page === 'settings' ? ' active' : ''}`} aria-current={page === 'settings' ? 'page' : undefined} onClick={() => go('settings')}>我的</button></div>
   </header>
 }
-

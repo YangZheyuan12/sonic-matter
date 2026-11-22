@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+
+const css = readFileSync(new URL('../concept-ui.css', import.meta.url), 'utf8')
+const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8')
+const header = readFileSync(new URL('../app/WorkflowHeader.tsx', import.meta.url), 'utf8')
+const refresh = css.split('2026 interface refresh:')[1] ?? ''
+
+test('界面使用统一的可读字号与控件变量', () => {
+  for (const token of ['--font-sans', '--type-caption', '--type-label', '--type-body', '--type-title', '--type-page', '--control-height']) {
+    assert.match(css, new RegExp(`${token}:`))
+  }
+  assert.match(refresh, /\.app p\{font-size:var\(--type-body\)\}/)
+  assert.match(refresh, /\.app button,.app input,.app select,.app textarea\{font-size:var\(--type-label\)\}/)
+  assert.match(refresh, /:root\[data-font-size="compact"\]\{font-size:15px\}/)
+})
+
+test('顶部导航使用语义文本、清晰选中态和移动端滚动布局', () => {
+  assert.match(header, /<i aria-hidden="true" \/><span>\{item\.label\}<\/span>/)
+  assert.match(refresh, /\.workflow-nav button\.active:after/)
+  assert.match(refresh, /\.workflow-nav\{grid-column:1\/-1;grid-row:2;justify-content:flex-start;overflow-x:auto/)
+})
+
+test('音乐工作室使用自适应工作区与真实的 Agent 区域标题', () => {
+  assert.match(app, /className="project-identity"/)
+  assert.match(app, /className="inspector-heading"/)
+  assert.match(app, /AI 编排助手/)
+  assert.doesNotMatch(app, /className="inspector-tabs"/)
+  assert.match(refresh, /\.studio-shell\{[\s\S]*height:calc\(100vh - 218px\);[\s\S]*min-height:720px/)
+  assert.match(refresh, /grid-template-areas:"tracks arrangement" "tracks piano" "inspector inspector"/)
+  assert.match(refresh, /grid-template-areas:"tracks" "arrangement" "piano" "inspector"/)
+})
