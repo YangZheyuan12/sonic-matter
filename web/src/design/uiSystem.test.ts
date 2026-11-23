@@ -60,3 +60,16 @@ test('音乐工作室使用自适应三栏工作台与真实的 Agent 区域标�
   assert.match(refresh, /grid-template-areas:"tracks commandbar" "tracks arrangement" "tracks piano" "inspector inspector"/)
   assert.match(refresh, /grid-template-areas:"tracks" "commandbar" "arrangement" "piano" "inspector"/)
 })
+
+test('音效实验室提供可即时试听并加入工程的极简合成器', () => {
+  for (const className of ['synth-layout', 'synth-presets', 'waveform-picker', 'synth-wave', 'synth-controls']) {
+    assert.match(app, new RegExp(`className="${className}`))
+    assert.match(css, new RegExp(`\\.${className}`))
+  }
+  for (const label of ['基础波形', '音高走势', '音量起势', '颗粒感', '明暗', '空间感', '加入当前工程']) {
+    assert.match(app, new RegExp(label))
+  }
+  assert.match(app, /soundPlanMixer\(mixer\)/)
+  assert.match(app, /add\('synth'\)/)
+  assert.match(refresh, /\.synth-layout\{grid-template-columns:1fr\}/)
+})
