@@ -5,6 +5,7 @@ import test from 'node:test'
 const css = readFileSync(new URL('../concept-ui.css', import.meta.url), 'utf8')
 const baseCss = readFileSync(new URL('../index.css', import.meta.url), 'utf8')
 const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8')
+const pianoRoll = readFileSync(new URL('../studio/PianoRoll.tsx', import.meta.url), 'utf8')
 const header = readFileSync(new URL('../app/WorkflowHeader.tsx', import.meta.url), 'utf8')
 const refresh = css.split('2026 interface refresh:')[1] ?? ''
 
@@ -37,7 +38,9 @@ test('音乐工作室使用自适应三栏工作台与真实的 Agent 区域标�
   assert.match(app, /className="studio-status"/)
   assert.match(app, /AI 编排助手/)
   assert.doesNotMatch(app, /className="inspector-tabs"/)
-  assert.match(refresh, /\.studio-shell\{[\s\S]*height:calc\(100vh - 310px\);[\s\S]*min-height:680px/)
+  assert.match(refresh, /\.studio-shell\{[\s\S]*height:auto;[\s\S]*max-height:none;[\s\S]*grid-template-rows:72px minmax\(420px,auto\) auto/)
+  assert.match(css, /\.studio-piano \.piano-roll\{height:720px/)
+  assert.match(pianoRoll, /className="velocity-lane"/)
   assert.match(refresh, /\.studio-workspace>\.cloud-bar>\.setting-row\{min-height:56px/)
   assert.match(refresh, /grid-template-areas:"tracks commandbar inspector" "tracks arrangement inspector" "tracks piano inspector"/)
   assert.match(refresh, /grid-template-areas:"tracks commandbar" "tracks arrangement" "tracks piano" "inspector inspector"/)

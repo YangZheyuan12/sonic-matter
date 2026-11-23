@@ -34,6 +34,13 @@ const asSet = (ids: Iterable<string>) => (ids instanceof Set ? ids : new Set(ids
 export const clampVelocity = (velocity: number) => clamp(Math.round(velocity), MIN_VELOCITY, MAX_VELOCITY)
 export const clampPitch = (pitch: number, lowPitch = 0, highPitch = 127) => clamp(Math.round(pitch), lowPitch, highPitch)
 
+/** 把力度轨里的纵向指针位置换算成 MIDI 力度：顶部 127，底部 1。 */
+export function velocityFromLanePosition(clientY: number, top: number, height: number) {
+  const safeHeight = Number.isFinite(height) && height > 0 ? height : 1
+  const ratio = 1 - (clientY - top) / safeHeight
+  return clampVelocity(MIN_VELOCITY + ratio * (MAX_VELOCITY - MIN_VELOCITY))
+}
+
 /** 统一排序：先按起点，再按音高，保证列表稳定、导出可预期。 */
 export const sortNotes = (notes: Note[]) => [...notes].sort((a, b) => a.start - b.start || b.pitch - a.pitch)
 

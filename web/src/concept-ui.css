@@ -144,11 +144,11 @@ button,input,select,textarea{font:inherit}
 .project-facts span{color:#8f9ab7;font-size:var(--type-caption);line-height:1.25}
 .project-facts strong{margin-bottom:4px;font-size:var(--type-label)}
 .studio-shell{
-  height:calc(100vh - 310px);
-  min-height:680px;
-  max-height:900px;
+  height:auto;
+  min-height:0;
+  max-height:none;
   grid-template-columns:274px minmax(660px,1fr) 340px;
-  grid-template-rows:72px minmax(300px,.9fr) minmax(370px,1.1fr);
+  grid-template-rows:72px minmax(420px,auto) auto;
   grid-template-areas:"tracks commandbar inspector" "tracks arrangement inspector" "tracks piano inspector";
   gap:12px;
   margin-top:0;
@@ -161,7 +161,8 @@ button,input,select,textarea{font:inherit}
 .studio-arrangement .lane{height:66px}
 .studio-arrangement .lane label,.studio-arrangement .ruler{font-size:var(--type-caption)}
 .studio-piano .piano-roll-panel{padding:16px}
-.studio-piano .piano-roll{height:390px;grid-template-columns:64px minmax(760px,1fr)}
+.studio-piano{overflow:visible}
+.studio-piano .piano-roll{height:720px;grid-template-columns:64px minmax(760px,1fr)}
 .studio-tracks{display:flex;min-height:0;flex-direction:column;overflow:hidden}
 .project-rail-header{padding:18px 16px 16px;border-bottom:1px solid var(--concept-line);background:linear-gradient(145deg,rgba(118,227,255,.055),transparent 65%)}
 .project-rail-header small,.project-rail-header strong,.project-rail-header span{display:block}
@@ -237,7 +238,7 @@ button,input,select,textarea{font:inherit}
   .studio-commandbar{grid-template-columns:1fr;padding:16px}
   .studio-commandbar .transport{grid-template-columns:42px 118px minmax(120px,1fr)}
   .studio-shell{grid-template-columns:1fr;grid-template-rows:auto;grid-template-areas:"tracks" "commandbar" "arrangement" "piano" "inspector"}
-  .studio-piano .piano-roll{height:380px}
+  .studio-piano .piano-roll{height:560px}
   .studio-bottom{align-items:flex-start;gap:12px;flex-direction:column}
   .studio-status{width:100%}
   .project-file-actions{width:100%;padding:0;border-left:0}
