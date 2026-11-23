@@ -84,10 +84,12 @@ button,input,select,textarea{font:inherit}
 .app h3{font-size:1.1875rem}
 .app :focus-visible{outline:2px solid var(--concept-cyan);outline-offset:3px}
 .app .paneltitle span,.app .concept-intro small{font-size:var(--type-caption)}
-.concept-intro h1{font-size:var(--type-page)}
+.concept-intro>div:first-child>small{display:block;margin-bottom:18px}
+.concept-intro h1{font-size:var(--type-page);margin:0 0 20px}
 .concept-intro p{font-size:var(--type-body)}
-.home-copy h1{font-size:clamp(3.5rem,5.6vw,4.75rem)}
-.home-copy p{font-size:var(--type-body)}
+.home-copy>small{display:block;margin-bottom:18px}
+.home-copy h1{font-size:clamp(3.5rem,5.6vw,4.75rem);margin:0 0 30px}
+.home-copy p{font-size:var(--type-body);margin-top:0}
 .home-primary{min-height:var(--control-height);font-size:var(--type-label)}
 .home-metrics span,.recent-project-row span,.recent-project-row b,.flow-progress p,.floating-card small{font-size:var(--type-caption)}
 .recent-project-row strong,.flow-progress>strong,.floating-card strong{font-size:var(--type-label)}

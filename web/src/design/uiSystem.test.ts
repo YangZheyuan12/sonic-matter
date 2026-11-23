@@ -31,6 +31,20 @@ test('顶部导航使用语义文本、清晰选中态和移动端滚动布局',
   assert.match(refresh, /\.workflow-nav\{grid-column:1\/-1;grid-row:2;justify-content:flex-start;overflow-x:auto/)
 })
 
+test('主页面标题使用约定文案、无句号并留出舒展的上下间距', () => {
+  assert.match(app, /<h1>为游戏赋予<em>音乐<\/em><\/h1>/)
+  assert.match(app, /定义游戏的<em>声音起点<\/em>/)
+  assert.match(app, /将情绪化为<em>可调参数<\/em>/)
+  assert.match(app, /把声音雕刻成<em>可用素材<\/em>/)
+  for (const oldTitle of ['声音的形状。', '声音起点。', '可听见的参数。', '可用素材。']) {
+    assert.doesNotMatch(app, new RegExp(`<em>${oldTitle}<\\/em>`))
+  }
+  assert.match(refresh, /\.concept-intro>div:first-child>small\{display:block;margin-bottom:18px\}/)
+  assert.match(refresh, /\.concept-intro h1\{font-size:var\(--type-page\);margin:0 0 20px\}/)
+  assert.match(refresh, /\.home-copy>small\{display:block;margin-bottom:18px\}/)
+  assert.match(refresh, /\.home-copy h1\{font-size:clamp\(3\.5rem,5\.6vw,4\.75rem\);margin:0 0 30px\}/)
+})
+
 test('音乐工作室使用自适应三栏工作台与真实的 Agent 区域标题', () => {
   assert.match(app, /className="project-rail-header"/)
   assert.match(app, /className="inspector-heading"/)
