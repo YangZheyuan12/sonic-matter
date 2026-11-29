@@ -75,3 +75,34 @@ test('架构、案例和演示文档包含第 19 天要求的可复现证据', a
   assert.match(demo, /2:20–2:40/)
   assert.match(demo, /npm run eval:agent/)
 })
+
+test('动态约束协议覆盖现有 Evaluator 类型、确认边界、冲突与三个样例', async () => {
+  const [readme, architecture, protocol] = await Promise.all([
+    readRepositoryFile('README.md'),
+    readRepositoryFile('docs/agent/architecture.md'),
+    readRepositoryFile('docs/agent/requirement-protocol.md'),
+  ])
+
+  assert.match(readme, /下一阶段动态约束协议（设计稿）/)
+  assert.match(architecture, /requirement-protocol\.md/)
+  assert.match(protocol, /状态：第二阶段 Day 2 设计交付，尚未接入生产代码/)
+  for (const type of [
+    'required_instrument',
+    'forbidden_instrument',
+    'duration_range',
+    'track_count',
+    'section_note_density',
+  ]) {
+    assert.match(protocol, new RegExp(`\\b${type}\\b`))
+  }
+  for (const source of ['user_explicit', 'model_inferred', 'system_default', 'local_fallback']) {
+    assert.match(protocol, new RegExp(`\\b${source}\\b`))
+  }
+  assert.match(protocol, /requiresConfirmation: true/)
+  assert.match(protocol, /conflicting_constraints/)
+  assert.match(protocol, /POST \/api\/agent\/requirements\/parse/)
+  assert.match(protocol, /样例 A：全部可检查/)
+  assert.match(protocol, /样例 B：只有创作偏好/)
+  assert.match(protocol, /样例 C：冲突并阻塞/)
+  assert.match(protocol, /不得宣称生产界面已经支持动态约束确认/)
+})

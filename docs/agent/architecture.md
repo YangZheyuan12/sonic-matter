@@ -1,6 +1,6 @@
 # Audio Director Agent：当前架构与状态机
 
-这份文档描述当前已经落地的实现。Day 1 的历史基线仍保留在 [`00-current-architecture.md`](00-current-architecture.md)，不要把两者混为一谈。
+这份文档描述当前已经落地的实现。Day 1 的历史基线仍保留在 [`00-current-architecture.md`](00-current-architecture.md)，不要把两者混为一谈。下一阶段准备接入、但尚未实现的自然语言动态约束边界见 [`requirement-protocol.md`](requirement-protocol.md)。
 
 ## 为什么这样设计
 
