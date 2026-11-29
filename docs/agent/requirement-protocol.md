@@ -2,6 +2,8 @@
 
 > 状态：第二阶段 Day 2 设计交付，尚未接入生产代码。本文是 Day 3 Requirement Parser、Day 4 约束确认界面和 Day 5 Evaluator/Revision 接线的共同契约；实现若偏离本文，必须先更新协议与回归测试。
 
+实现进度：Day 3 的服务端解析核心已经落地在 [`requirementParser.ts`](../../server/src/agent/requirementParser.ts)，覆盖模型 Structured Output、本地保守 fallback、别名规范化、范围合并与冲突检测；[`requirementParser.test.ts`](../../server/src/agent/requirementParser.test.ts) 固定协议样例和失败边界。当前仍未开放 HTTP 解析接口、确认界面或 Run 接线，因此不能视为终端用户已可用功能。
+
 ## 1. 要解决的问题
 
 当前工作室创建 Agent Run 时只提交工程时长 `1–120` 秒、轨道数 `1–32` 两条基础约束。用户写在自然语言里的“必须有大提琴”“不要鼓组”“20 秒以内”“15 秒后每秒至少 2 个音符”可能被 Planner 看见，却不一定成为 Evaluator 的确定性断言。
