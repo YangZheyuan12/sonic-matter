@@ -313,3 +313,9 @@ POST /api/agent/requirements/parse
 3. Day 5：把确认后的约束接入 Run、Trace、Evaluator 和 Revision。（已完成）
 
 当前工作室已经接入本协议。对外说明仍需明确：创作偏好不计入确定性约束满足率；本地解析器无法覆盖所有开放表达。
+
+## 11. Day 6 回归评测
+
+运行 `npm run eval:requirements` 可复现 15 个固定中文需求案例，覆盖五类约束、创作偏好、乐器别名、系统硬上限、冲突和四类越权请求。报告写入 [`requirements.md`](../../server/src/agent/evals/reports/requirements.md)，机器可读结果写入 [`requirements.json`](../../server/src/agent/evals/reports/requirements.json)。
+
+这套离线基线用于防止 Parser 规则回归，不等同于真实模型 A/B，也不能证明任意开放表达都能正确解析。后续接真实模型时应保留同一语料、固定模型版本与参数，报告多轮结果和失败分布。
