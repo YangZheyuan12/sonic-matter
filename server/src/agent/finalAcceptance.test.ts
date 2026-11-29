@@ -14,7 +14,8 @@ async function repositoryFile(relativePath: string): Promise<string> {
 }
 
 test('最终验收报告与 Eval 基线、执行上限保持一致', async () => {
-  const [acceptance, baselineSource] = await Promise.all([
+  const [readme, acceptance, baselineSource] = await Promise.all([
+    repositoryFile('README.md'),
     repositoryFile('docs/agent/final-acceptance.md'),
     repositoryFile('server/src/agent/evals/reports/baseline.json'),
   ])
@@ -42,6 +43,11 @@ test('最终验收报告与 Eval 基线、执行上限保持一致', async () =>
   assert.match(acceptance, new RegExp(`真实付费调用 \\| 0 \\| ${summary.paidCallCount} \\|`))
   assert.match(acceptance, new RegExp(`计划步数上限[\\s\\S]*${MAX_PLAN_STEPS} 步`))
   assert.match(acceptance, new RegExp(`自动修订上限[\\s\\S]*${MAX_REVISION_ROUNDS} 轮`))
+  for (const document of [readme, acceptance]) {
+    assert.match(document, /2026-11-29/)
+    assert.match(document, /前端 176 项、后端 227 项，共 403 项测试通过/)
+    assert.match(document, /538 kB/)
+  }
 })
 
 test('最终交付包含三条人工复核路径、面试薄弱点和可播放 WebM', async () => {

@@ -122,6 +122,8 @@ npm run build       # web 生产构建
 
 测试用 Node 自带的 `node:test`，不引入额外依赖，离线也能跑。推送后由 `.github/workflows/ci.yml` 在 Node 24（见 `.nvmrc`）上跑同一套命令。
 
+最近一次完整复验为 2026-11-29：前端 176 项、后端 227 项，共 403 项测试通过；TypeScript 类型检查、lint 和生产构建通过。当前构建仍会提示主 JavaScript 包约 538 kB（gzip 约 175 kB）超过 500 kB 建议线，功能不受影响，后续会通过按页面与音频编码能力拆包优化首屏体积。
+
 ## 部署（8088 + Nginx）
 
 线上 Node 服务仅在本机监听 `8088`，设 `SERVE_WEB=1` 后同时托管前端与 API；Nginx 的 HTTPS 入口为 `https://8.141.109.141/`，HTTP 入口跳转到 HTTPS。排查上游服务在服务器内部访问 `http://127.0.0.1:8088/`。
