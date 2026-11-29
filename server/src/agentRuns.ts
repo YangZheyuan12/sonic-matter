@@ -11,6 +11,10 @@ import {
 import { inspectProjectTool } from './agent/inspectProjectTool.ts'
 import { noteTools } from './agent/noteTools.ts'
 import {
+  confirmedAgentRequirementSchema,
+  parsedAgentRequirementSchema,
+} from './agent/requirementParser.ts'
+import {
   createAgentPlan,
   type AgentPlannerModel,
   type PlannerResult,
@@ -49,6 +53,7 @@ const createRunSchema = z.object({
   instruction: z.string().trim().min(1).max(500),
   project: projectSchema,
   constraints: evaluationConstraintsSchema,
+  requirementContext: parsedAgentRequirementSchema.optional(),
   agent: agentRunConnectionSchema.optional(),
 }).strict()
 
@@ -96,6 +101,9 @@ function responseOf(resource: AgentRunResource) {
   return {
     run: resource.run,
     constraints: resource.constraints,
+    ...(resource.requirementContext === undefined
+      ? {}
+      : { requirementContext: resource.requirementContext }),
     ...(resource.candidateProject === undefined
       ? {}
       : { candidateProject: resource.candidateProject }),
@@ -307,6 +315,19 @@ export function agentRunsRouter(dependencies: AgentRunsRouterDependencies) {
     }
     const ownerId = ownerIdOf(req)
     const createdAt = Math.max(0, Math.floor(now()))
+    const requirementContext = parsed.data.requirementContext
+    if (requirementContext !== undefined) {
+      if (requirementContext.instruction !== parsed.data.instruction) {
+        throw badRequest('确认记录与 Run 指令不一致，请重新解析要求。')
+      }
+      if (requirementContext.blockingIssues.length > 0) {
+        throw badRequest('要求仍有阻塞冲突，不能创建 Agent Run。')
+      }
+      const confirmedConstraints = requirementContext.constraints.map(draft => draft.constraint)
+      if (JSON.stringify(confirmedConstraints) !== JSON.stringify(parsed.data.constraints)) {
+        throw badRequest('确认记录与 Run 约束不一致，请重新解析要求。')
+      }
+    }
     const id = runIdSchema.parse(newId())
     const run = agentRunSchema.parse({
       id,
@@ -321,6 +342,12 @@ export function agentRunsRouter(dependencies: AgentRunsRouterDependencies) {
       ownerId,
       constraints: parsed.data.constraints,
       sourceProject: parsed.data.project,
+      ...(requirementContext === undefined ? {} : {
+        requirementContext: confirmedAgentRequirementSchema.parse({
+          ...requirementContext,
+          confirmedAt: createdAt,
+        }),
+      }),
     })
     const access = dependencies.resolvePlanner?.(parsed.data.agent) ?? {
       agentKeyAvailable: false,

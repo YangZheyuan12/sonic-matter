@@ -1,6 +1,6 @@
 # Audio Director Agent：当前架构与状态机
 
-这份文档描述当前已经落地的实现。Day 1 的历史基线仍保留在 [`00-current-architecture.md`](00-current-architecture.md)，不要把两者混为一谈。下一阶段准备接入、但尚未实现的自然语言动态约束边界见 [`requirement-protocol.md`](requirement-protocol.md)。
+这份文档描述当前已经落地的实现。Day 1 的历史基线仍保留在 [`00-current-architecture.md`](00-current-architecture.md)，不要把两者混为一谈。自然语言动态约束的解析、确认和 Run 接线见 [`requirement-protocol.md`](requirement-protocol.md)。
 
 ## 为什么这样设计
 
@@ -13,7 +13,9 @@
 
 ```mermaid
 flowchart LR
-    U[用户 / React 工作室] -->|自然语言 + Project 快照| API[Agent Run HTTP API]
+    U[用户 / React 工作室] -->|自然语言 + Project 快照| Q[Requirement Parser]
+    Q -->|约束草案 + 偏好 + 冲突| H{人工确认}
+    H -->|已确认约束| API[Agent Run HTTP API]
     API --> S[指令安全与约束检查]
     S --> P[Planner]
     P --> R[状态机 Runner]
@@ -34,6 +36,7 @@ flowchart LR
 
 | 组件 | 单一职责 | 可检查证据 |
 | --- | --- | --- |
+| Requirement Parser | 拆分可检查约束、创作偏好和阻塞冲突 | 确认记录与解析来源 |
 | 指令安全与约束检查 | 在工具执行前拒绝注入和相互冲突的约束 | `unsafe_instruction` / `conflicting_constraints` |
 | Planner | 把意图变成有限工具步骤 | Trace 中的计划与 Tool Call |
 | Tool Registry | 暴露 6 个工程级白名单工具并校验参数 | 工具名、状态、输入摘要 |

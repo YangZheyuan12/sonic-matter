@@ -39,6 +39,10 @@ export type ParsedAgentRequirement = {
   requiresConfirmation: true
 }
 
+export type ConfirmedAgentRequirement = ParsedAgentRequirement & {
+  confirmedAt: number
+}
+
 export type ParseAgentRequirementInput = {
   instruction: string
   project: Project

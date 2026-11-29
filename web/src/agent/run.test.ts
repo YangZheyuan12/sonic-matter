@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import type { Project } from '../project/model.ts'
 import {
   approveAgentRun,
@@ -48,6 +49,30 @@ test('Run API 使用统一客户端、保护头和编码后的资源地址', asy
       instruction: '增加鼓点',
       project,
       constraints: [{ id: 'duration', type: 'duration_range', minSeconds: 1, maxSeconds: 120 }],
+      requirementContext: {
+        schemaVersion: 1,
+        instruction: '增加鼓点',
+        parserSource: 'local',
+        constraints: [{
+          constraint: { id: 'duration', type: 'duration_range', minSeconds: 1, maxSeconds: 120 },
+          source: 'system_default',
+          sourceText: '工程时长必须在系统边界内',
+          confidence: 'exact',
+          editable: false,
+          requiresConfirmation: true,
+        }, {
+          constraint: { id: 'tracks', type: 'track_count', min: 1, max: 32 },
+          source: 'system_default',
+          sourceText: '工程轨道数必须在系统边界内',
+          confidence: 'exact',
+          editable: false,
+          requiresConfirmation: true,
+        }],
+        preferences: [],
+        warnings: [],
+        blockingIssues: [],
+        requiresConfirmation: true,
+      },
     })
     await getAgentRun('run / 1')
     await cancelAgentRun('run / 1')
@@ -66,6 +91,7 @@ test('Run API 使用统一客户端、保护头和编码后的资源地址', asy
     assert.equal(new Headers(calls[3].init.headers).get('X-Sonic-Auth'), '1')
     assert.equal(new Headers(calls[4].init.headers).get('X-Sonic-Auth'), '1')
     assert.equal(JSON.parse(String(calls[0].init.body)).instruction, '增加鼓点')
+    assert.equal(JSON.parse(String(calls[0].init.body)).requirementContext.parserSource, 'local')
   } finally {
     globalThis.fetch = original
   }
@@ -136,9 +162,15 @@ test('运行态决定轮询与取消按钮，终态不会继续轮询', () => {
 })
 
 test('Trace 文本会二次脱敏、压缩空白并限制展示长度', () => {
-  const raw = '{"apiKey":"sk-secret","prompt":"完整提示词","result":"安全结果"} Authorization=Bearer-secret Bearer leaked-token'
+  const apiKey = `sk-${randomBytes(18).toString('base64url')}`
+  const authorization = `Bearer-${randomBytes(18).toString('base64url')}`
+  const bearerToken = randomBytes(18).toString('base64url')
+  const raw = `${JSON.stringify({ apiKey, prompt: '完整提示词', result: '安全结果' })} Authorization=${authorization} Bearer ${bearerToken}`
   const safe = safeTraceText(raw, 70)
-  assert.doesNotMatch(safe, /sk-secret|完整提示词|Bearer-secret|leaked-token/)
+  assert.equal(safe.includes(apiKey), false)
+  assert.equal(safe.includes('完整提示词'), false)
+  assert.equal(safe.includes(authorization), false)
+  assert.equal(safe.includes(bearerToken), false)
   assert.match(safe, /\*\*\*/)
   assert.ok(safe.length <= 70)
 })

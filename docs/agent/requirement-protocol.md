@@ -1,8 +1,8 @@
 # Agent 动态约束解析协议（设计稿）
 
-> 状态：第二阶段 Day 2 设计交付，尚未接入生产代码。本文是 Day 3 Requirement Parser、Day 4 约束确认界面和 Day 5 Evaluator/Revision 接线的共同契约；实现若偏离本文，必须先更新协议与回归测试。
+> 状态：第二阶段 Day 5 已完成生产接线。本文是 Requirement Parser、约束确认界面和 Evaluator/Revision 接线的共同契约；实现若偏离本文，必须先更新协议与回归测试。
 
-实现进度：Day 3 的服务端解析核心已经落地在 [`requirementParser.ts`](../../server/src/agent/requirementParser.ts)，覆盖模型 Structured Output、本地保守 fallback、别名规范化、范围合并与冲突检测；[`requirementParser.test.ts`](../../server/src/agent/requirementParser.test.ts) 固定协议样例和失败边界。当前仍未开放 HTTP 解析接口、确认界面或 Run 接线，因此不能视为终端用户已可用功能。
+实现进度：服务端解析核心覆盖模型 Structured Output、本地保守 fallback、别名规范化、范围合并与冲突检测；工作室已经接入 HTTP 解析和人工确认。确认后的纯约束进入 Evaluator 与有界 Revision，来源、偏好和服务端确认时间随 Run 持久化并展示在 Trace；旧 SQLite 资源表会自动增加确认记录列。
 
 ## 1. 要解决的问题
 
@@ -241,7 +241,7 @@ POST /api/agent/requirements/parse
 
 成功返回 `200` 和 `ParsedAgentRequirement`。请求必须经过现有账户认证、同源保护、JSON 检查、请求体上限、Agent 地址安全检查和超时控制。
 
-用户确认后，现有 `POST /api/agent/runs` 继续接收纯 `EvaluationConstraint[]` 作为执行边界；后续实现可增加可选 `requirementContext` 保存来源、偏好和确认摘要，用于 Trace 展示。Evaluator 只读取纯约束，不能依赖自然语言说明。
+用户确认后，`POST /api/agent/runs` 同时接收纯 `EvaluationConstraint[]` 执行边界与可选 `requirementContext`。服务端要求上下文中的指令、约束与 Run 请求完全一致，拒绝仍有阻塞冲突的请求，并写入 `confirmedAt`；来源、偏好和确认摘要用于 Trace 展示。Evaluator 仍只读取纯约束，不能依赖自然语言说明。
 
 错误继续使用统一错误信封：
 
@@ -309,7 +309,7 @@ POST /api/agent/requirements/parse
 ## 10. Day 3–5 实现顺序
 
 1. Day 3：实现 Schema、模型适配器、本地 fallback、规范化和冲突检查。
-2. Day 4：增加解析、警告、冲突与确认界面。
-3. Day 5：把确认后的约束接入 Run、Trace、Evaluator 和 Revision。
+2. Day 4：增加解析、警告、冲突与确认界面。（已完成）
+3. Day 5：把确认后的约束接入 Run、Trace、Evaluator 和 Revision。（已完成）
 
-实现完成前，README 和演示中不得宣称生产界面已经支持动态约束确认。
+当前工作室已经接入本协议。对外说明仍需明确：创作偏好不计入确定性约束满足率；本地解析器无法覆盖所有开放表达。
