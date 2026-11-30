@@ -86,7 +86,7 @@ test('动态约束协议覆盖现有 Evaluator 类型、确认边界、冲突与
   assert.match(readme, /动态约束解析与确认协议/)
   assert.match(readme, /npm run eval:requirements/)
   assert.match(architecture, /requirement-protocol\.md/)
-  assert.match(protocol, /状态：第二阶段 Day 5 已完成生产接线/)
+  assert.match(protocol, /状态：第二阶段 Day 7 已完成真实模型对照评测基础设施/)
   for (const type of [
     'required_instrument',
     'forbidden_instrument',
@@ -110,4 +110,9 @@ test('动态约束协议覆盖现有 Evaluator 类型、确认边界、冲突与
   assert.match(protocol, /当前工作室已经接入本协议/)
   assert.match(protocol, /15 个固定中文需求案例/)
   assert.match(protocol, /requirements\.json/)
+  assert.match(readme, /npm run eval:requirements:live/)
+  assert.match(protocol, /REQUIREMENT_EVAL_LIVE=1/)
+  assert.match(protocol, /maxRetries/)
+  assert.match(protocol, /失败分布/)
+  assert.match(protocol, /成本写为 `null`/)
 })

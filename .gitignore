@@ -4,6 +4,7 @@ dist/
 dist-ssr/
 server/generated/
 server/projects/
+server/src/agent/evals/live-reports/
 
 # Secrets and local configuration
 .env
