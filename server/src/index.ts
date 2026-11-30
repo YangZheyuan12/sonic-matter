@@ -220,6 +220,7 @@ const isNotConfigured = (error: unknown) => toAppError(error).code === 'provider
 app.use('/api/agent/runs', agentRunsRouter({
   store: agentRunStore,
   auth,
+  recovery: {},
   resolvePlanner: (connection) => {
     const config = resolveAgentConfig(connection)
     if (!config.apiKey) return { agentKeyAvailable: false }

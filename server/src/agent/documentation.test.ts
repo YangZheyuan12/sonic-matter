@@ -116,3 +116,21 @@ test('动态约束协议覆盖现有 Evaluator 类型、确认边界、冲突与
   assert.match(protocol, /失败分布/)
   assert.match(protocol, /成本写为 `null`/)
 })
+
+test('架构、安全与面试文档准确说明 Run 租约恢复边界', async () => {
+  const [readme, architecture, security, acceptance, interview] = await Promise.all([
+    readRepositoryFile('README.md'),
+    readRepositoryFile('docs/agent/architecture.md'),
+    readRepositoryFile('docs/agent/security.md'),
+    readRepositoryFile('docs/agent/final-acceptance.md'),
+    readRepositoryFile('docs/agent/interview-qa.md'),
+  ])
+  for (const document of [readme, architecture, security, acceptance, interview]) {
+    assert.match(document, /租约/)
+  }
+  assert.match(architecture, /从持久化 `sourceProject` 重新进入 `planning`/)
+  assert.match(architecture, /recovery_limit_reached/)
+  assert.match(security, /recovery_credentials_unavailable/)
+  assert.match(acceptance, /Run 恢复已经完成/)
+  assert.match(interview, /临时 Key 不落盘/)
+})
