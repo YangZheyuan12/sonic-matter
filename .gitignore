@@ -5,6 +5,8 @@ dist-ssr/
 server/generated/
 server/projects/
 server/src/agent/evals/live-reports/
+server/src/agent/evals/listening-packs/
+server/src/agent/evals/listening-results/
 
 # Secrets and local configuration
 .env

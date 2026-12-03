@@ -38,15 +38,36 @@ npm run eval:quality
 
 `status: review` 只表示存在结构警告，不表示音乐审美失败；`status: clear` 也不表示音乐一定好听。
 
-## 下一步主观质量协议
+## 主观质量盲听工具链
 
-若要回答“Agent 版本是否更适合独立游戏制作”，下一阶段应建立人工盲听，而不是继续堆规则：
+若要回答“Agent 版本是否更适合独立游戏制作”，需要人工盲听，而不是继续堆规则。仓库已提供盲化准备与报告命令，但没有提交或伪造任何真实参与者成绩。
+
+先复制 [`listening-study.example.json`](listening-study.example.json)，替换场景与本地 WAV、MP3 或 OGG 路径。候选音频应使用相同时长与响度标准。然后执行：
+
+```powershell
+npm run study:listening:prepare -- --definition docs/agent/my-study.json --output server/src/agent/evals/listening-packs/run-01
+```
+
+命令生成：
+
+- `public/manifest.json` 与 `public/assets/`：可交给参与者，素材使用不透明 ID，A/B 顺序按私有随机种子固定；
+- `private/condition-key.json`：包含条件映射，只能由实验负责人保存，绝不能放进静态服务器目录。
+
+评分 JSON 使用清单中的 `studyId`、`trialId` 和 `stimulusId`，每位参与者只能使用一个不含姓名、邮箱等个人信息的伪匿名 `evaluatorId`。每个样本必须完整填写全部 1–5 分维度，并选择该试次偏好的样本或 `tie`。汇总命令为：
+
+```powershell
+npm run study:listening:report -- --manifest <public/manifest.json> --key <private/condition-key.json> --responses <responses.json> --output server/src/agent/evals/listening-results/run-01 --minimum 10
+```
+
+音频包、条件 key、原始响应和真实报告目录均已加入 `.gitignore`。默认预注册最少 10 位评审；不足时报告状态只能是 `insufficient_data`。达到人数后状态为 `ready`，也只表示数据完整，不能自动宣称统计显著或可推广。
+
+实验流程应满足：
 
 1. 固定游戏 Brief、工程时长、响度归一化和试听设备要求；
 2. 对候选隐藏模型、版本和生成方式，随机播放顺序；
-3. 分别评价场景适配、旋律可辨识度、循环耐听度、层次与编辑可用性；
+3. 盲听分别评价场景适配、旋律辨识度、循环耐听度与层次清晰度；编辑可用性另做工程编辑任务，不能只听音频判断；
 4. 每个维度使用清晰锚点的 5 级量表，并保留自由文本理由；
 5. 至少报告样本数、评分分布、评审一致性和失败案例，不只报告平均分；
 6. 将人工评分与本页客观指标并列分析，但不把相关性误写成因果关系。
 
-在完成上述实验前，简历和面试中应表述为“已建立客观质量代理基线与主观评价协议”，不能表述为“实现自动审美评分”。
+在收集真实评分前，简历和面试中应表述为“已建立客观质量代理基线与可执行的盲听工具链”，不能表述为“证明 Agent 音乐更好听”。也不能表述为“实现自动审美评分”。

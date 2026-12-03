@@ -13,6 +13,8 @@
     "eval:quality": "node src/agent/evals/runQuality.ts",
     "eval:security": "node src/agent/evals/runSecurity.ts",
     "eval:requirements:live": "node src/agent/evals/runRequirementComparison.ts",
+    "study:listening:prepare": "node src/agent/evals/prepareListeningStudy.ts",
+    "study:listening:report": "node src/agent/evals/reportListeningStudy.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",
     "verify": "npm run typecheck && npm test"
