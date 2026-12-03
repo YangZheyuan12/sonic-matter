@@ -105,4 +105,6 @@ test('动态约束协议覆盖现有 Evaluator 类型、确认边界、冲突与
   assert.match(protocol, /样例 B：只有创作偏好/)
   assert.match(protocol, /样例 C：冲突并阻塞/)
   assert.match(protocol, /不得宣称生产界面已经支持动态约束确认/)
+  assert.match(protocol, /Day 3 的服务端解析核心已经落地/)
+  assert.match(protocol, /当前仍未开放 HTTP 解析接口、确认界面或 Run 接线/)
 })
