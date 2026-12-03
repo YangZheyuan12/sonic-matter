@@ -15,6 +15,7 @@
     "lint": "npm run lint --prefix web",
     "test": "npm run test --prefix web && npm run test --prefix server",
     "eval:agent": "node server/src/agent/evals/run.ts",
+    "eval:quality": "node server/src/agent/evals/runQuality.ts",
     "eval:security": "node server/src/agent/evals/runSecurity.ts",
     "eval:requirements": "node server/src/agent/evals/runRequirements.ts",
     "eval:requirements:live": "npm run eval:requirements:live --prefix server",

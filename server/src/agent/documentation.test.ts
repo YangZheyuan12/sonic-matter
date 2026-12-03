@@ -154,3 +154,20 @@ test('README、安全、验收与面试文档引用可复现的安全语料基�
     assert.match(document, /不代表/)
   }
 })
+
+test('质量文档明确区分客观代理与主观盲听', async () => {
+  const [readme, architecture, quality, acceptance, interview] = await Promise.all([
+    readRepositoryFile('README.md'),
+    readRepositoryFile('docs/agent/architecture.md'),
+    readRepositoryFile('docs/agent/music-quality.md'),
+    readRepositoryFile('docs/agent/final-acceptance.md'),
+    readRepositoryFile('docs/agent/interview-qa.md'),
+  ])
+  assert.match(readme, /npm run eval:quality/)
+  assert.match(architecture, /客观音乐质量代理案例/)
+  assert.match(quality, /不生成审美总分/)
+  assert.match(quality, /人工评分/)
+  assert.match(quality, /不能表述为“实现自动审美评分”/)
+  assert.match(acceptance, /客观音乐质量代理/)
+  assert.match(interview, /隐藏生成来源、随机顺序的盲听/)
+})
