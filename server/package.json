@@ -10,6 +10,7 @@
     "start": "tsx src/index.ts",
     "usage": "node src/usage-status.ts",
     "eval:agent": "node src/agent/evals/run.ts",
+    "eval:security": "node src/agent/evals/runSecurity.ts",
     "eval:requirements:live": "node src/agent/evals/runRequirementComparison.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/**/*.test.ts\"",

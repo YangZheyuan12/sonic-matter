@@ -94,7 +94,8 @@ stateDiagram-v2
 
 ```powershell
 npm run eval:agent
+npm run eval:security
 npm run verify
 ```
 
-第一条命令会同时更新根 README 的指标区块、[完整 Eval 报告](../../server/src/agent/evals/reports/README.md)和[机器可读基线](../../server/src/agent/evals/reports/baseline.json)；第二条命令验证类型、代码规范、测试和构建。资源与权限边界见 [`security.md`](security.md)。
+第一条命令会同时更新根 README 的指标区块、[完整 Eval 报告](../../server/src/agent/evals/reports/README.md)和[机器可读基线](../../server/src/agent/evals/reports/baseline.json)；第二条命令运行 24 个攻击变体与 8 个正常近似输入，更新[安全基线](../../server/src/agent/evals/reports/security.md)；第三条命令验证类型、代码规范、测试和构建。资源与权限边界见 [`security.md`](security.md)。
