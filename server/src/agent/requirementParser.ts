@@ -144,7 +144,12 @@ export const parsedAgentRequirementSchema = z.object({
   requiresConfirmation: z.literal(true),
 }).strict()
 
+export const confirmedAgentRequirementSchema = parsedAgentRequirementSchema.extend({
+  confirmedAt: z.number().int().nonnegative(),
+}).strict()
+
 export type ParsedAgentRequirement = Readonly<z.infer<typeof parsedAgentRequirementSchema>>
+export type ConfirmedAgentRequirement = Readonly<z.infer<typeof confirmedAgentRequirementSchema>>
 export type RequirementModelOutput = Readonly<z.infer<typeof requirementModelOutputSchema>>
 
 export type RequirementModelRequest = Readonly<{

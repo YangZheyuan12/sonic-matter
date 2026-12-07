@@ -83,9 +83,9 @@ test('动态约束协议覆盖现有 Evaluator 类型、确认边界、冲突与
     readRepositoryFile('docs/agent/requirement-protocol.md'),
   ])
 
-  assert.match(readme, /下一阶段动态约束协议（设计稿）/)
+  assert.match(readme, /动态约束解析与确认协议/)
   assert.match(architecture, /requirement-protocol\.md/)
-  assert.match(protocol, /状态：第二阶段 Day 2 设计交付，尚未接入生产代码/)
+  assert.match(protocol, /状态：第二阶段 Day 5 已完成生产接线/)
   for (const type of [
     'required_instrument',
     'forbidden_instrument',
@@ -104,7 +104,7 @@ test('动态约束协议覆盖现有 Evaluator 类型、确认边界、冲突与
   assert.match(protocol, /样例 A：全部可检查/)
   assert.match(protocol, /样例 B：只有创作偏好/)
   assert.match(protocol, /样例 C：冲突并阻塞/)
-  assert.match(protocol, /不得宣称生产界面已经支持动态约束确认/)
-  assert.match(protocol, /Day 3 的服务端解析核心已经落地/)
-  assert.match(protocol, /当前仍未开放 HTTP 解析接口、确认界面或 Run 接线/)
+  assert.match(protocol, /确认后的纯约束进入 Evaluator 与有界 Revision/)
+  assert.match(protocol, /服务端要求上下文中的指令、约束与 Run 请求完全一致/)
+  assert.match(protocol, /当前工作室已经接入本协议/)
 })

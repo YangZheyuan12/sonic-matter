@@ -8,6 +8,10 @@ import {
   evaluationConstraintsSchema,
   type EvaluationConstraint,
 } from './evaluator.ts'
+import {
+  confirmedAgentRequirementSchema,
+  type ConfirmedAgentRequirement,
+} from './requirementParser.ts'
 import { transitionRun } from './stateMachine.ts'
 import {
   agentRunSchema,
@@ -72,6 +76,7 @@ const SCHEMA = `
     run_id                 TEXT PRIMARY KEY,
     owner_id               TEXT NOT NULL,
     constraints_json       TEXT NOT NULL,
+    requirement_context_json TEXT,
     source_project_json    TEXT NOT NULL,
     candidate_project_json TEXT,
     approved_project_json  TEXT,
@@ -124,6 +129,7 @@ type Project = z.infer<typeof projectSchema>
 type ResourceRow = {
   owner_id: string
   constraints_json: string
+  requirement_context_json: string | null
   source_project_json: string
   candidate_project_json: string | null
   approved_project_json: string | null
@@ -137,6 +143,7 @@ export type AgentRunResource = Readonly<{
   run: AgentRun
   ownerId: string
   constraints: readonly EvaluationConstraint[]
+  requirementContext?: ConfirmedAgentRequirement
   sourceProject: Project
   candidateProject?: Project
   approvedProject?: Project
@@ -157,6 +164,7 @@ const ownedRunInputSchema = z.object({
   run: agentRunSchema,
   ownerId: z.string().trim().min(1).max(120),
   constraints: evaluationConstraintsSchema,
+  requirementContext: confirmedAgentRequirementSchema.optional(),
   sourceProject: projectSchema,
 }).strict()
 
@@ -204,6 +212,32 @@ function sanitizeRun(run: AgentRun): AgentRun {
   })
 }
 
+function sanitizeRequirementContext(
+  context: ConfirmedAgentRequirement,
+): ConfirmedAgentRequirement {
+  return confirmedAgentRequirementSchema.parse({
+    ...context,
+    instruction: sanitizeText(context.instruction),
+    constraints: context.constraints.map(draft => ({
+      ...draft,
+      sourceText: sanitizeText(draft.sourceText),
+    })),
+    preferences: context.preferences.map(preference => ({
+      ...preference,
+      description: sanitizeText(preference.description),
+      sourceText: sanitizeText(preference.sourceText),
+    })),
+    warnings: context.warnings.map(warning => ({
+      ...warning,
+      message: sanitizeText(warning.message),
+    })),
+    blockingIssues: context.blockingIssues.map(issue => ({
+      ...issue,
+      message: sanitizeText(issue.message),
+    })),
+  })
+}
+
 export class AgentRunStore {
   readonly databasePath: string
   #db: DatabaseSync | null = null
@@ -220,6 +254,12 @@ export class AgentRunStore {
     db.exec('PRAGMA journal_mode = WAL;')
     db.exec('PRAGMA busy_timeout = 3000;')
     db.exec(SCHEMA)
+    const columns = db.prepare('PRAGMA table_info(agent_run_resources)').all() as Array<{
+      name: string
+    }>
+    if (!columns.some(column => column.name === 'requirement_context_json')) {
+      db.exec('ALTER TABLE agent_run_resources ADD COLUMN requirement_context_json TEXT')
+    }
     this.#db = db
     return db
   }
@@ -335,27 +375,33 @@ export class AgentRunStore {
     run: AgentRun
     ownerId: string
     constraints: readonly EvaluationConstraint[]
+    requirementContext?: ConfirmedAgentRequirement
     sourceProject: Project
   }>): AgentRunResource {
     const parsed = ownedRunInputSchema.parse(input)
     const run = sanitizeRun(parsed.run)
+    const requirementContext = parsed.requirementContext === undefined
+      ? undefined
+      : sanitizeRequirementContext(parsed.requirementContext)
     return this.#transaction((db) => {
       this.#insertRun(db, run)
       this.#replaceTrace(db, run)
       db.prepare(`
         INSERT INTO agent_run_resources (
-          run_id, owner_id, constraints_json, source_project_json
-        ) VALUES (?, ?, ?, ?)
+          run_id, owner_id, constraints_json, requirement_context_json, source_project_json
+        ) VALUES (?, ?, ?, ?, ?)
       `).run(
         run.id,
         parsed.ownerId,
         JSON.stringify(parsed.constraints),
+        requirementContext === undefined ? null : JSON.stringify(requirementContext),
         JSON.stringify(parsed.sourceProject),
       )
       return {
         run,
         ownerId: parsed.ownerId,
         constraints: parsed.constraints,
+        ...(requirementContext === undefined ? {} : { requirementContext }),
         sourceProject: parsed.sourceProject,
       }
     })
@@ -430,7 +476,8 @@ export class AgentRunStore {
   #readOwned(db: DatabaseSync, id: string, ownerId: string): AgentRunResource | null {
     const row = db.prepare(`
       SELECT owner_id, constraints_json, source_project_json,
-             candidate_project_json, approved_project_json, decision, decided_at
+             requirement_context_json, candidate_project_json,
+             approved_project_json, decision, decided_at
       FROM agent_run_resources
       WHERE run_id = ? AND owner_id = ?
     `).get(id, ownerId) as ResourceRow | undefined
@@ -438,6 +485,11 @@ export class AgentRunStore {
     const run = this.#readRun(db, id)
     if (run === null) return null
     const constraints = evaluationConstraintsSchema.parse(JSON.parse(row.constraints_json))
+    const requirementContext = row.requirement_context_json === null
+      ? undefined
+      : sanitizeRequirementContext(confirmedAgentRequirementSchema.parse(
+        JSON.parse(row.requirement_context_json),
+      ))
     const sourceProject = projectSchema.parse(JSON.parse(row.source_project_json))
     const candidateProject = row.candidate_project_json === null
       ? undefined
@@ -449,6 +501,7 @@ export class AgentRunStore {
       run,
       ownerId: row.owner_id,
       constraints,
+      ...(requirementContext === undefined ? {} : { requirementContext }),
       sourceProject,
       ...(candidateProject === undefined ? {} : { candidateProject }),
       ...(approvedProject === undefined ? {} : { approvedProject }),

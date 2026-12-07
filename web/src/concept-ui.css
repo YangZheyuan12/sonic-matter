@@ -42,6 +42,10 @@
 .requirement-actions{display:grid;grid-template-columns:1fr 1.35fr;gap:7px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(177,196,255,.1)}
 .requirement-actions button{min-height:34px;padding:7px;font-size:8px}
 .requirement-actions button:disabled{opacity:.45;cursor:not-allowed}
+.trace-requirement-context{margin:0 0 9px;padding:9px;border:1px solid rgba(154,131,255,.18);border-radius:8px;background:rgba(154,131,255,.05)}
+.trace-requirement-context>small{color:#8e7de4;font:7px ui-monospace,monospace;letter-spacing:.08em}
+.trace-requirement-context>p{margin:5px 0 0;color:#9ca8c3;font-size:8px}
+.trace-requirement-context ul{display:grid;gap:4px;margin:7px 0 0;padding-left:14px;color:#9ca8c3;font-size:8px}
 :root[data-theme="light"] .requirement-review{background:#f7f9fc;color:#202638}
 :root[data-theme="light"] .requirement-list li{background:#fff}
 body{background:var(--concept-bg)}

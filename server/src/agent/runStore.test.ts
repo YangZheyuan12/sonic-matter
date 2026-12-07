@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { AgentRunStore } from './runStore.ts'
+import type { ConfirmedAgentRequirement } from './requirementParser.ts'
 import type { AgentRun, AgentStep } from './types.ts'
 
 function tempStore(t: TestContext) {
@@ -40,6 +42,42 @@ const run = (overrides: Partial<AgentRun> = {}): AgentRun => ({
   updatedAt: 1_100,
   steps: [runningStep()],
   ...overrides,
+})
+
+const requirementContext = (): ConfirmedAgentRequirement => ({
+  schemaVersion: 1,
+  instruction: '总时长不超过 20 秒，至少 2 条轨道。',
+  parserSource: 'local',
+  constraints: [{
+    constraint: {
+      id: 'req-duration-range-01',
+      type: 'duration_range',
+      minSeconds: 1,
+      maxSeconds: 20,
+    },
+    source: 'local_fallback',
+    sourceText: '总时长不超过 20 秒',
+    confidence: 'exact',
+    editable: true,
+    requiresConfirmation: true,
+  }, {
+    constraint: {
+      id: 'req-track-count-01',
+      type: 'track_count',
+      min: 2,
+      max: 32,
+    },
+    source: 'local_fallback',
+    sourceText: '至少 2 条轨道',
+    confidence: 'exact',
+    editable: true,
+    requiresConfirmation: true,
+  }],
+  preferences: [],
+  warnings: [],
+  blockingIssues: [],
+  requiresConfirmation: true,
+  confirmedAt: 1_000,
 })
 
 test('创建 Run 后可按 ID 读取完整的 Step 和 Tool Call', (t) => {
@@ -134,8 +172,8 @@ test('创建和更新不会隐式创建另一个 Run', (t) => {
 
 test('数据库和查询结果均不包含 API Key 或 Authorization 值', (t) => {
   const { store } = tempStore(t)
-  const secret = 'sk-super-secret-value'
-  const authorization = 'Bearer private-authorization-value'
+  const secret = `sk-${randomBytes(18).toString('base64url')}`
+  const authorization = `Bearer ${randomBytes(18).toString('base64url')}`
   const unsafe: AgentRun = run({
     instruction: `更新工程；apiKey=${secret}`,
     steps: [{
@@ -155,13 +193,15 @@ test('数据库和查询结果均不包含 API Key 或 Authorization 值', (t) =
   const created = store.create(unsafe)
   const loaded = store.get(unsafe.id)
   for (const value of [JSON.stringify(created), JSON.stringify(loaded)]) {
-    assert.doesNotMatch(value, /super-secret-value|private-authorization-value/)
+    assert.equal(value.includes(secret), false)
+    assert.equal(value.includes(authorization), false)
     assert.match(value, /\*\*\*/)
   }
 
   store.close()
   const databaseBytes = readFileSync(store.databasePath).toString('utf8')
-  assert.doesNotMatch(databaseBytes, /super-secret-value|private-authorization-value/)
+  assert.equal(databaseBytes.includes(secret), false)
+  assert.equal(databaseBytes.includes(authorization), false)
 })
 
 test('账号绑定的 Run 持久化工程快照，并以事务保证审批幂等', (t) => {
@@ -214,6 +254,67 @@ test('账号绑定的 Run 持久化工程快照，并以事务保证审批幂等
     const loaded = reopened.getOwned(awaiting.id, 'account-user')
     assert.equal(loaded?.decision, 'approved')
     assert.deepEqual(loaded?.approvedProject, project)
+  } finally {
+    reopened.close()
+  }
+})
+
+test('确认后的动态要求跨重启持久化，旧资源表会自动增加确认记录列', (t) => {
+  const { dir, store } = tempStore(t)
+  const database = new DatabaseSync(store.databasePath)
+  database.exec(`
+    CREATE TABLE agent_run_resources (
+      run_id TEXT PRIMARY KEY,
+      owner_id TEXT NOT NULL,
+      constraints_json TEXT NOT NULL,
+      source_project_json TEXT NOT NULL,
+      candidate_project_json TEXT,
+      approved_project_json TEXT,
+      decision TEXT,
+      decided_at INTEGER
+    );
+  `)
+  database.close()
+  const project = {
+    title: '迁移测试工程',
+    tempo: 90,
+    key: 'C Major',
+    duration: 10,
+    tracks: [{
+      id: 'melody',
+      name: '主旋律',
+      kind: 'midi' as const,
+      instrument: 'Cello',
+      color: '#ffffff',
+      notes: [],
+    }],
+  }
+  const context = requirementContext()
+  const created = store.createOwned({
+    run: run({ instruction: context.instruction }),
+    ownerId: 'account-user',
+    sourceProject: project,
+    constraints: context.constraints.map(draft => draft.constraint),
+    requirementContext: context,
+  })
+  assert.deepEqual(created.requirementContext, context)
+  store.close()
+
+  const reopened = new AgentRunStore(dir)
+  try {
+    assert.deepEqual(
+      reopened.getOwned('run-1', 'account-user')?.requirementContext,
+      context,
+    )
+    const migrated = new DatabaseSync(reopened.databasePath, { readOnly: true })
+    try {
+      const columns = migrated.prepare('PRAGMA table_info(agent_run_resources)').all() as Array<{
+        name: string
+      }>
+      assert.ok(columns.some(column => column.name === 'requirement_context_json'))
+    } finally {
+      migrated.close()
+    }
   } finally {
     reopened.close()
   }
