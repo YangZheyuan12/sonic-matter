@@ -169,5 +169,23 @@ test('质量文档明确区分客观代理与主观盲听', async () => {
   assert.match(quality, /人工评分/)
   assert.match(quality, /不能表述为“实现自动审美评分”/)
   assert.match(acceptance, /客观音乐质量代理/)
-  assert.match(interview, /隐藏生成来源、随机顺序的盲听/)
+  assert.match(interview, /不透明素材名、随机 A\/B 顺序/)
+})
+
+test('盲听文档说明公开与私有边界且不伪造参与者结果', async () => {
+  const [readme, quality, acceptance, interview, example] = await Promise.all([
+    readRepositoryFile('README.md'),
+    readRepositoryFile('docs/agent/music-quality.md'),
+    readRepositoryFile('docs/agent/final-acceptance.md'),
+    readRepositoryFile('docs/agent/interview-qa.md'),
+    readRepositoryFile('docs/agent/listening-study.example.json'),
+  ])
+  assert.match(readme, /study:listening:prepare/)
+  assert.match(readme, /没有真实参与者数据/)
+  assert.match(quality, /private\/condition-key\.json/)
+  assert.match(quality, /insufficient_data/)
+  assert.match(quality, /编辑可用性另做工程编辑任务/)
+  assert.match(acceptance, /真实评分 0/)
+  assert.match(interview, /不能用工具链本身冒充质量结论/)
+  assert.equal(JSON.parse(example).dimensions.length, 4)
 })

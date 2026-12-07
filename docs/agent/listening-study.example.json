@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "studyId": "indie-game-music-01",
+  "title": "独立游戏音乐 A/B 盲听",
+  "instructions": "佩戴耳机，阅读场景 Brief，完整试听 A 与 B。每个维度独立按 1–5 分评价，最后选择整体更适合该场景的版本或平局。不要猜测生成来源。",
+  "dimensions": [
+    {
+      "id": "scene_fit",
+      "label": "场景适配",
+      "description": "音乐与游戏场景、节奏和目标情绪的匹配程度。"
+    },
+    {
+      "id": "motif_identity",
+      "label": "旋律辨识度",
+      "description": "主题动机是否清楚、可辨认且不过度重复。"
+    },
+    {
+      "id": "loopability",
+      "label": "循环耐听度",
+      "description": "循环衔接是否自然，重复播放是否容易疲劳。"
+    },
+    {
+      "id": "arrangement_clarity",
+      "label": "层次清晰度",
+      "description": "旋律、低音、和声与节奏之间是否清楚。"
+    }
+  ],
+  "trials": [
+    {
+      "id": "night-forest",
+      "title": "夜间森林探索",
+      "brief": "玩家在低照度森林中寻找线索；整体平静，但需要保留轻微的不安。",
+      "candidates": [
+        {
+          "candidateId": "baseline-night-forest",
+          "condition": "baseline",
+          "sourceAsset": "private-audio/baseline-night-forest.wav"
+        },
+        {
+          "candidateId": "agent-night-forest",
+          "condition": "agent",
+          "sourceAsset": "private-audio/agent-night-forest.wav"
+        }
+      ]
+    }
+  ]
+}

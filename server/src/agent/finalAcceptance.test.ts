@@ -45,7 +45,7 @@ test('最终验收报告与 Eval 基线、执行上限保持一致', async () =>
   assert.match(acceptance, new RegExp(`自动修订上限[\\s\\S]*${MAX_REVISION_ROUNDS} 轮`))
   for (const document of [readme, acceptance]) {
     assert.match(document, /2026-12-04/)
-    assert.match(document, /前端 178 项、后端 272 项，共 450 项测试通过/)
+    assert.match(document, /前端 178 项、后端 279 项，共 457 项测试通过/)
     assert.match(document, /542 kB/)
   }
 })
