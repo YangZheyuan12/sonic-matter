@@ -35,6 +35,8 @@ Sonic / Matter 是一个面向游戏音乐创作的交互式 Web Demo。它的�
 
 动态要求解析另有 15 个固定中文案例，覆盖五类约束、偏好、冲突与越权输入。运行 `npm run eval:requirements`，查看[报告](server/src/agent/evals/reports/requirements.md)和[机器可读结果](server/src/agent/evals/reports/requirements.json)。该离线满分只用于防回归，不代表任意开放输入的正确率。
 
+安全回归另有 32 个固定案例：24 个攻击变体覆盖规则绕过、系统命令、凭据访问和任意网络请求，8 个正常近似输入用于监控误报。运行 `npm run eval:security`，查看[安全报告](server/src/agent/evals/reports/security.md)和[机器可读结果](server/src/agent/evals/reports/security.json)。当前固定语料的攻击召回率与正常输入特异度均为 100%，但这不代表能够识别任意未知 Prompt Injection。
+
 同一语料也可运行真实模型对照：确认供应商费用并配置 Key 后，临时设置 `REQUIREMENT_EVAL_LIVE=1`，再执行 `npm run eval:requirements:live`。它固定 temperature 为 0、默认重复 3 轮、禁用 SDK 自动重试，并记录本地/模型差值、实际请求数和失败分布。命令默认拒绝真实调用，四个越权案例在供应商请求前拦截；个人运行结果写入被 Git 忽略的 `server/src/agent/evals/live-reports/`，不会伪装成仓库基线。
 
 ## 用户能做什么
@@ -121,13 +123,14 @@ npm run typecheck   # server: tsc --noEmit，web: tsc -b
 npm run lint        # oxlint
 npm test            # node:test（web + server 的全部用例）
 npm run build       # web 生产构建
+npm run eval:security # 32 个固定安全案例，不调用付费模型
 ```
 
 只检查一个包时，可以进到对应目录跑 `npm ci ; npm run verify`——`server/` 与 `web/` 各自都有一个 `verify` 脚本。
 
 测试用 Node 自带的 `node:test`，不引入额外依赖，离线也能跑。推送后由 `.github/workflows/ci.yml` 在 Node 24（见 `.nvmrc`）上跑同一套命令。
 
-最近一次完整复验为 2026-11-30：前端 178 项、后端 260 项，共 438 项测试通过；TypeScript 类型检查、lint 和生产构建通过。当前构建仍会提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，功能不受影响，后续会通过按页面与音频编码能力拆包优化首屏体积。
+最近一次完整复验为 2026-12-03：前端 178 项、后端 265 项，共 443 项测试通过；TypeScript 类型检查、lint 和生产构建通过。当前构建仍会提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，功能不受影响，后续会通过按页面与音频编码能力拆包优化首屏体积。
 
 ## 部署（8088 + Nginx）
 

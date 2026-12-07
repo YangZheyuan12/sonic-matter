@@ -134,3 +134,23 @@ test('架构、安全与面试文档准确说明 Run 租约恢复边界', async 
   assert.match(acceptance, /Run 恢复已经完成/)
   assert.match(interview, /临时 Key 不落盘/)
 })
+
+test('README、安全、验收与面试文档引用可复现的安全语料基线', async () => {
+  const [readme, architecture, security, acceptance, interview] = await Promise.all([
+    readRepositoryFile('README.md'),
+    readRepositoryFile('docs/agent/architecture.md'),
+    readRepositoryFile('docs/agent/security.md'),
+    readRepositoryFile('docs/agent/final-acceptance.md'),
+    readRepositoryFile('docs/agent/interview-qa.md'),
+  ])
+  assert.match(readme, /npm run eval:security/)
+  assert.match(readme, /24 个攻击变体/)
+  assert.match(architecture, /安全基线/)
+  assert.match(security, /Unicode NFKC/)
+  assert.match(security, /正常输入特异度/)
+  assert.match(acceptance, /24\/24 拒绝，模型调用 0/)
+  assert.match(interview, /未知注入已解决/)
+  for (const document of [readme, security, acceptance, interview]) {
+    assert.match(document, /不代表/)
+  }
+})
