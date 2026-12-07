@@ -1,6 +1,6 @@
 # Agent 动态约束解析协议（设计稿）
 
-> 状态：第二阶段 Day 5 已完成生产接线。本文是 Requirement Parser、约束确认界面和 Evaluator/Revision 接线的共同契约；实现若偏离本文，必须先更新协议与回归测试。
+> 状态：第二阶段 Day 7 已完成真实模型对照评测基础设施。本文是 Requirement Parser、约束确认界面、Evaluator/Revision 接线与评测口径的共同契约；实现若偏离本文，必须先更新协议与回归测试。
 
 实现进度：服务端解析核心覆盖模型 Structured Output、本地保守 fallback、别名规范化、范围合并与冲突检测；工作室已经接入 HTTP 解析和人工确认。确认后的纯约束进入 Evaluator 与有界 Revision，来源、偏好和服务端确认时间随 Run 持久化并展示在 Trace；旧 SQLite 资源表会自动增加确认记录列。
 
@@ -319,3 +319,26 @@ POST /api/agent/requirements/parse
 运行 `npm run eval:requirements` 可复现 15 个固定中文需求案例，覆盖五类约束、创作偏好、乐器别名、系统硬上限、冲突和四类越权请求。报告写入 [`requirements.md`](../../server/src/agent/evals/reports/requirements.md)，机器可读结果写入 [`requirements.json`](../../server/src/agent/evals/reports/requirements.json)。
 
 这套离线基线用于防止 Parser 规则回归，不等同于真实模型 A/B，也不能证明任意开放表达都能正确解析。后续接真实模型时应保留同一语料、固定模型版本与参数，报告多轮结果和失败分布。
+
+## 12. Day 7 真实模型对照评测
+
+Day 7 已建立与本地基线共用语料、解析入口和判分器的真实模型对照通道。它不是新的“满分报告”，而是可在明确授权后采集真实证据的实验基础设施：
+
+- 命令：`npm run eval:requirements:live`。
+- 安全开关：只有 `REQUIREMENT_EVAL_LIVE=1` 才允许调用；缺少 Key、端点不是公开 HTTPS、协议或轮次非法时直接退出。
+- 固定参数：记录模型名、协议、公开端点、temperature 0 和重复轮次；默认 3 轮，允许 1–10 轮。
+- 费用边界：SDK `maxRetries` 固定为 0，案例顺序执行；四个越权案例由本地安全预检拒绝，不进入供应商。
+- 同口径比较：本地与模型结果都由 `scoreRequirementEvalCase` 评分，报告总成功率、约束、偏好、阻塞、可确认性、越权拒绝准确率及差值。
+- 失败审计：逐轮保留案例结果，按错误码或失败维度汇总分布，并记录实际模型请求数；因未接供应商账单，成本写为 `null`，不编造金额。
+- 隐私：报告绝不包含 API Key；个人真实结果输出到 Git 忽略的 `server/src/agent/evals/live-reports/`。
+
+示例（PowerShell）：
+
+```powershell
+$env:REQUIREMENT_EVAL_LIVE='1'
+$env:REQUIREMENT_EVAL_ROUNDS='3'
+npm run eval:requirements:live
+Remove-Item Env:REQUIREMENT_EVAL_LIVE
+```
+
+仓库当前没有提交任何付费模型成绩。只有实际运行该命令后，才能讨论特定模型在这 15 个固定案例上的多轮表现；即使满分，也不能外推到开放语料。
