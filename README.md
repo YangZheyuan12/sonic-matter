@@ -33,6 +33,8 @@ Sonic / Matter 是一个面向游戏音乐创作的交互式 Web Demo。它的�
 复现命令：`npm run eval:agent`。查看[完整报告](server/src/agent/evals/reports/README.md)、[机器可读结果](server/src/agent/evals/reports/baseline.json)与[三个演示案例](docs/agent/cases.md)。
 <!-- agent-eval:end -->
 
+动态要求解析另有 15 个固定中文案例，覆盖五类约束、偏好、冲突与越权输入。运行 `npm run eval:requirements`，查看[报告](server/src/agent/evals/reports/requirements.md)和[机器可读结果](server/src/agent/evals/reports/requirements.json)。该离线满分只用于防回归，不代表任意开放输入的正确率。
+
 ## 用户能做什么
 
 - **首页**：在背景画布中滑动演奏和录制旋律，从“定义你的游戏”或 Agent 对话进入创作流程。
