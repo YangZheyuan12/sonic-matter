@@ -5,23 +5,25 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
-import { AuthStore, SESSION_TTL_MS } from './authStore.ts'
+import { AuthStore, createRandomPassword, SESSION_TTL_MS } from './authStore.ts'
 import { ServiceConfigStore } from './serviceConfigStore.ts'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'sonic-platform-'))
 const encryptionKey = 'c'.repeat(64)
+const legacyReplicateToken = createRandomPassword()
+const legacyElevenLabsKey = createRandomPassword()
 Object.assign(process.env, {
   SONIC_MATTER_TEST: '1', NODE_ENV: 'development', LOG_LEVEL: 'error',
   AUTH_DIR: path.join(dir, 'auth'), PROJECTS_DIR: path.join(dir, 'projects'), DATA_DIR: path.join(dir, 'generated'),
-  SONIC_CONFIG_KEY: encryptionKey, OPENAI_API_KEY: '', REPLICATE_API_TOKEN: 'ignored-legacy-replicate', ELEVENLABS_API_KEY: 'ignored-legacy-elevenlabs',
+  SONIC_CONFIG_KEY: encryptionKey, OPENAI_API_KEY: '', REPLICATE_API_TOKEN: legacyReplicateToken, ELEVENLABS_API_KEY: legacyElevenLabsKey,
   CORS_ORIGIN: '', AUTH_ORIGIN: '', PROVIDER_RETRY_ATTEMPTS: '1',
   SFX_DAILY_LIMIT: '1000', GENERATION_RATE_PER_MINUTE: '1000', GENERATION_MAX_CONCURRENT: '2',
 })
 delete process.env.SERVE_WEB
 const accounts = new AuthStore(process.env.AUTH_DIR!)
-accounts.initializeFixedAccounts({ admin: 'platform-admin-password', user: 'platform-user-password' })
+accounts.initializeFixedAccounts({ admin: createRandomPassword(), user: createRandomPassword() })
 const config = new ServiceConfigStore(process.env.AUTH_DIR!, encryptionKey)
-const token = 'test-platform-elevenlabs-secret'
+const token = createRandomPassword()
 const { app, closeStores } = await import('./index.ts')
 const server = app.listen(0, '127.0.0.1')
 let base = ''

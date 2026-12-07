@@ -6,10 +6,10 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import express from 'express'
 import { createAuth } from './auth.ts'
-import { AuthStore, SESSION_TTL_MS, LOGIN_WINDOW_MS } from './authStore.ts'
+import { AuthStore, createRandomPassword, SESSION_TTL_MS, LOGIN_WINDOW_MS } from './authStore.ts'
 import { errorHandler, requestContext } from './http.ts'
 
-const passwords = { admin: 'test-admin-password-2026!', user: 'test-user-password-2026!' }
+const passwords = { admin: createRandomPassword(), user: createRandomPassword() }
 
 async function fixture(t: TestContext, secureCookie = false, origin?: string) {
   const dir = mkdtempSync(path.join(tmpdir(), 'sonic-auth-http-'))

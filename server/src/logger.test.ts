@@ -1,44 +1,52 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import { log, redact, redactText } from './logger.ts'
 
+const openAiShapedKey = () => `sk-${randomBytes(12).toString('hex')}`
+const bearerToken = () => randomBytes(18).toString('base64url')
+
 test('redact 按字段名整值打码', () => {
+  const apiKey = openAiShapedKey()
+  const authorization = `Bearer ${bearerToken()}`
+  const password = bearerToken()
   const redacted = redact({
-    apiKey: 'sk-abcdefghijklmnop',
-    Authorization: 'Bearer abcdefghijklmnop',
+    apiKey,
+    Authorization: authorization,
     nested: { userToken: 'xyz', keep: 'visible' },
-    password: 'p@ssw0rd',
+    password,
     count: 3,
   }) as Record<string, unknown>
-  assert.equal(redacted.apiKey, '***(19)')
-  assert.equal(redacted.Authorization, '***(23)')
-  assert.equal(redacted.password, '***(8)')
+  assert.equal(redacted.apiKey, `***(${apiKey.length})`)
+  assert.equal(redacted.Authorization, `***(${authorization.length})`)
+  assert.equal(redacted.password, `***(${password.length})`)
   assert.deepEqual(redacted.nested, { userToken: '***(3)', keep: 'visible' })
   assert.equal(redacted.count, 3)
 })
 
 test('redact 替换字符串里出现的密钥形态', () => {
-  assert.equal(redactText('使用 sk-abcdef1234567890 调用'), '使用 *** 调用')
-  assert.match(redactText('Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.abc'), /\*\*\*/)
+  assert.equal(redactText(`使用 ${openAiShapedKey()} 调用`), '使用 *** 调用')
+  assert.match(redactText(`Authorization: Bearer ${bearerToken()}.${bearerToken()}`), /\*\*\*/)
   assert.equal(redactText('普通日志没有密钥'), '普通日志没有密钥')
-  assert.deepEqual(redact(['sk-abcdef123456', 'plain']), ['***', 'plain'])
+  assert.deepEqual(redact([openAiShapedKey(), 'plain']), ['***', 'plain'])
 })
 
 test('redactText 清理自由文本赋值、URL 参数和 PEM 私钥', () => {
-  const privateKey = '-----BEGIN PRIVATE KEY-----\nvery-private-material\n-----END PRIVATE KEY-----'
+  const material = bearerToken()
+  const privateKey = `-----BEGIN ${'PRIVATE KEY'}-----\n${material}\n-----END ${'PRIVATE KEY'}-----`
   const redacted = redactText(
     `apiKey=plain-value Authorization:raw-token ` +
     `https://example.test/?access_token=query-token ${privateKey}`,
   )
 
-  assert.doesNotMatch(redacted, /plain-value|raw-token|query-token|very-private-material/)
+  assert.doesNotMatch(redacted, new RegExp(`plain-value|raw-token|query-token|${material}`))
   assert.match(redacted, /apiKey=\*\*\*/)
   assert.match(redacted, /Authorization:\*\*\*/)
   assert.match(redacted, /access_token=\*\*\*/)
 })
 
 test('redact 能处理 Error 与循环深度', () => {
-  const redacted = redact(new Error('bad key sk-abcdef123456')) as Record<string, unknown>
+  const redacted = redact(new Error(`bad key ${openAiShapedKey()}`)) as Record<string, unknown>
   assert.equal(redacted.name, 'Error')
   assert.equal(redacted.message, 'bad key ***')
 
@@ -63,8 +71,9 @@ test('日志按级别过滤并写入 stdout / stderr', () => {
   }) as typeof process.stderr.write
   try {
     process.env.LOG_LEVEL = 'warn'
+    const apiKey = openAiShapedKey()
     log('info', '这条会被过滤')
-    log('warn', '这条要留下', { requestId: 'r1', apiKey: 'sk-abcdefghijklmnop' })
+    log('warn', '这条要留下', { requestId: 'r1', apiKey })
     log('error', '错误写到 stderr', { code: 'internal_error' })
   } finally {
     process.stdout.write = originalOut
@@ -75,7 +84,7 @@ test('日志按级别过滤并写入 stdout / stderr', () => {
   assert.equal(out.length, 1)
   assert.match(out[0], /WARN\s+这条要留下/)
   assert.match(out[0], /"requestId":"r1"/)
-  assert.match(out[0], /"apiKey":"\*\*\*\(19\)"/)
+  assert.match(out[0], /"apiKey":"\*\*\*\(27\)"/)
   assert.equal(err.length, 1)
   assert.match(err[0], /ERROR\s+错误写到 stderr/)
 })

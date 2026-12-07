@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { DatabaseSync } from 'node:sqlite'
-import { AuthStore } from './authStore.ts'
+import { AuthStore, createRandomPassword } from './authStore.ts'
 import { ServiceConfigStore } from './serviceConfigStore.ts'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'sonic-limit-api-'))
@@ -18,9 +18,9 @@ Object.assign(process.env, {
 })
 delete process.env.SERVE_WEB
 const accounts = new AuthStore(process.env.AUTH_DIR!)
-accounts.initializeFixedAccounts({ admin: 'limit-admin-password', user: 'limit-user-password' })
+accounts.initializeFixedAccounts({ admin: createRandomPassword(), user: createRandomPassword() })
 const config = new ServiceConfigStore(process.env.AUTH_DIR!, process.env.SONIC_CONFIG_KEY)
-const secret = 'synthetic-platform-secret'
+const secret = createRandomPassword()
 config.update({ elevenlabs: secret })
 const { app, closeStores } = await import('./index.ts')
 const server = app.listen(0, '127.0.0.1')
