@@ -11,7 +11,7 @@ Sonic / Matter 是一个面向游戏音乐创作的交互式 Web Demo。它的�
 - **证据**：固定离线 Eval 覆盖创建、修改、约束、冲突与提示词注入；指标由同一条命令生成到报告和本页。
 - **取舍**：当前不使用多 Agent。所有角色共享一个工程状态，规划、执行、验收之间也没有需要独立自治的边界；引入多 Agent 会增加状态同步、仲裁与延迟，却暂时没有 Eval 证据表明收益更高。现阶段用“单 Agent + 工具注册表 + 确定性评估器 + 有界修订”更容易审计和复现。
 
-继续阅读：[当前架构与状态机](docs/agent/architecture.md) · [动态约束解析与确认协议](docs/agent/requirement-protocol.md) · [成功、自动修订与安全失败案例](docs/agent/cases.md) · [安全边界](docs/agent/security.md) · [最终验收](docs/agent/final-acceptance.md) · [2–3 分钟演示稿](docs/agent/demo-script.md) · [模拟面试问答](docs/agent/interview-qa.md)
+继续阅读：[当前架构与状态机](docs/agent/architecture.md) · [动态约束解析与确认协议](docs/agent/requirement-protocol.md) · [音乐质量评价边界](docs/agent/music-quality.md) · [成功、自动修订与安全失败案例](docs/agent/cases.md) · [安全边界](docs/agent/security.md) · [最终验收](docs/agent/final-acceptance.md) · [2–3 分钟演示稿](docs/agent/demo-script.md) · [模拟面试问答](docs/agent/interview-qa.md)
 
 <!-- agent-eval:start -->
 ## 可重复的 Agent Eval 基线
@@ -36,6 +36,8 @@ Sonic / Matter 是一个面向游戏音乐创作的交互式 Web Demo。它的�
 动态要求解析另有 15 个固定中文案例，覆盖五类约束、偏好、冲突与越权输入。运行 `npm run eval:requirements`，查看[报告](server/src/agent/evals/reports/requirements.md)和[机器可读结果](server/src/agent/evals/reports/requirements.json)。该离线满分只用于防回归，不代表任意开放输入的正确率。
 
 安全回归另有 32 个固定案例：24 个攻击变体覆盖规则绕过、系统命令、凭据访问和任意网络请求，8 个正常近似输入用于监控误报。运行 `npm run eval:security`，查看[安全报告](server/src/agent/evals/reports/security.md)和[机器可读结果](server/src/agent/evals/reports/security.json)。当前固定语料的攻击召回率与正常输入特异度均为 100%，但这不代表能够识别任意未知 Prompt Injection。
+
+音乐质量另有 8 个客观代理案例，覆盖音符越界、同音高重叠、静音轨、复音、覆盖率、音域和力度分布。运行 `npm run eval:quality`，查看[质量报告](server/src/agent/evals/reports/quality.md)和[机器可读结果](server/src/agent/evals/reports/quality.json)。它不输出审美总分，也不能替代试听和游戏场景内评价。
 
 同一语料也可运行真实模型对照：确认供应商费用并配置 Key 后，临时设置 `REQUIREMENT_EVAL_LIVE=1`，再执行 `npm run eval:requirements:live`。它固定 temperature 为 0、默认重复 3 轮、禁用 SDK 自动重试，并记录本地/模型差值、实际请求数和失败分布。命令默认拒绝真实调用，四个越权案例在供应商请求前拦截；个人运行结果写入被 Git 忽略的 `server/src/agent/evals/live-reports/`，不会伪装成仓库基线。
 
@@ -123,6 +125,7 @@ npm run typecheck   # server: tsc --noEmit，web: tsc -b
 npm run lint        # oxlint
 npm test            # node:test（web + server 的全部用例）
 npm run build       # web 生产构建
+npm run eval:quality # 8 个客观音乐质量代理案例
 npm run eval:security # 32 个固定安全案例，不调用付费模型
 ```
 
@@ -130,11 +133,11 @@ npm run eval:security # 32 个固定安全案例，不调用付费模型
 
 测试用 Node 自带的 `node:test`，不引入额外依赖，离线也能跑。推送后由 `.github/workflows/ci.yml` 在 Node 24（见 `.nvmrc`）上跑同一套命令。
 
-最近一次完整复验为 2026-12-03：前端 178 项、后端 265 项，共 443 项测试通过；TypeScript 类型检查、lint 和生产构建通过。当前构建仍会提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，功能不受影响，后续会通过按页面与音频编码能力拆包优化首屏体积。
+最近一次完整复验为 2026-12-04：前端 178 项、后端 272 项，共 450 项测试通过；TypeScript 类型检查、lint 和生产构建通过。当前构建仍会提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，功能不受影响，后续会通过按页面与音频编码能力拆包优化首屏体积。
 
 ## 部署（8088 + Nginx）
 
-线上 Node 服务仅在本机监听 `8088`，设 `SERVE_WEB=1` 后同时托管前端与 API；Nginx 的 HTTPS 入口为 `https://8.141.109.141/`，HTTP 入口跳转到 HTTPS。排查上游服务在服务器内部访问 `http://127.0.0.1:8088/`。
+线上 Node 服务仅在本机监听 `8088`，设 `SERVE_WEB=1` 后同时托管前端与 API；Nginx 的 HTTPS 入口以实际部署域名为准，例如 `https://your-host.example/`，HTTP 入口跳转到 HTTPS。排查上游服务时在服务器内部访问 `http://127.0.0.1:8088/`。
 
 ```bash
 cd server

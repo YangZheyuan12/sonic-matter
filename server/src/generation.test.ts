@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Request, Response } from 'express'
 import { DatabaseSync } from 'node:sqlite'
+import { randomBytes } from 'node:crypto'
 
 process.env.REQUEST_TIMEOUT_MS = '1000'
 const { runGeneration } = await import('./generation.ts')
@@ -37,7 +38,7 @@ test('独立任务截止时间能中止上游、计入失败并释放槽位', as
 
 test('供应商解析异常不会在响应、错误日志元数据或用量库中保留原文', async t => {
   const { store, req, res } = fixture(t)
-  const secret = 'synthetic-sensitive-provider-response'
+  const secret = randomBytes(24).toString('base64url')
   await assert.rejects(runGeneration(store, req, res, 'elevenlabs', async () => { throw new SyntaxError(secret) }), (error: unknown) => {
     assert.ok(error instanceof AppError); assert.equal(error.code, 'internal_error')
     assert.equal(error.detail, undefined); assert.equal(error.message.includes(secret), false); return true

@@ -22,6 +22,7 @@
 | 真实付费调用 | 0 | 0 | 固定离线适配器 |
 | 安全攻击语料 | 分层且可复现 | 24/24 拒绝，模型调用 0 | [`安全基线`](../../server/src/agent/evals/reports/security.md) |
 | 正常近似输入 | 监控误报 | 8/8 放行 | 安全基线的正常输入特异度 |
+| 音乐客观质量代理 | 可重复且不伪造审美分 | 8/8 | [`质量基线`](../../server/src/agent/evals/reports/quality.md) |
 | 计划步数上限 | 不可无限执行 | 8 步 | `MAX_PLAN_STEPS` 及边界测试 |
 | 自动修订上限 | 不可无限修订 | 2 轮 | `MAX_REVISION_ROUNDS` 及终止测试 |
 | 批准前不覆盖工程 | 必须满足 | 满足 | 候选快照、Diff、批准与撤销测试 |
@@ -35,7 +36,7 @@ npm run eval:agent
 npm run verify
 ```
 
-原验收版本的测试结果为前端 165 项、后端 228 项。2026-12-03 在当前分支重新执行同一条 `npm run verify`，复验结果为前端 178 项、后端 265 项，共 443 项测试通过；TypeScript 类型检查、lint 和生产构建通过。Vite 仍提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，这是后续拆包优化项，不影响本次功能验收。
+原验收版本的测试结果为前端 165 项、后端 228 项。2026-12-04 在当前分支重新执行同一条 `npm run verify`，复验结果为前端 178 项、后端 272 项，共 450 项测试通过；TypeScript 类型检查、lint 和生产构建通过。Vite 仍提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，这是后续拆包优化项，不影响本次功能验收。
 
 依赖审计也纳入了收口：后端锁文件将 `zod`、`body-parser`、`qs` 更新到当前版本范围内的修复版本，重新安装后为 0 个已知漏洞；前端生产依赖执行 `npm audit --omit=dev` 为 0。前端完整审计仍报告 Vite 开发工具链的 5 个高危项，npm 给出的自动方案会强制降级到 Vite 6，属于破坏性变更，因此本次没有使用 `--force`。这些依赖不进入生产包，但仍需在上游发布兼容修复后升级并重新验证。
 
@@ -69,16 +70,17 @@ npm run verify
 - 活动 Run 已支持短租约和一次跨重启安全重放；当前实现面向单机/共享 SQLite，不是跨区域分布式任务队列。
 - 浏览器临时 Agent Key 不落盘，因此依赖该 Key 的中断 Run 会明确失败并要求重新发起。
 - 安全基线已扩展为 24 个攻击变体与 8 个正常近似输入；它证明固定已知语料的回归表现，不代表能够识别任意未知 Prompt Injection。
-- 目前没有自动音乐审美评分，Evaluator 只判断可程序化约束与可导出性。
+- 已增加音符越界、同音高重叠、静音轨、密度、覆盖率、复音、音域和力度分布等客观质量代理；它不判断旋律、和声、情绪或场景适配是否好听。
 - Vite 开发工具链仍有无法无破坏修复的审计公告；开发服务器不得暴露给不可信网络，并等待兼容版本升级。
 - 暂不引入多 Agent；只有出现可独立评测、可并行且能提高基线的角色时才考虑拆分。
 
-下一阶段优先顺序中的真实模型对照基础设施与 Run 恢复已经完成，首轮安全语料扩充也已完成；接下来是音乐质量评价，而不是先增加更多自治角色。
+下一阶段优先顺序中的真实模型对照基础设施与 Run 恢复已经完成，首轮安全语料扩充与客观音乐质量代理也已完成；接下来应按盲听协议收集人类主观质量证据，而不是先增加更多自治角色。
 
 ## 交付清单
 
 - 最终机器评测：[`reports/README.md`](../../server/src/agent/evals/reports/README.md) 与 [`baseline.json`](../../server/src/agent/evals/reports/baseline.json)
 - 安全回归评测：[`security.md`](../../server/src/agent/evals/reports/security.md) 与 [`security.json`](../../server/src/agent/evals/reports/security.json)
+- 音乐客观质量评测：[`quality.md`](../../server/src/agent/evals/reports/quality.md) 与 [`quality.json`](../../server/src/agent/evals/reports/quality.json)
 - 架构与状态机：[`architecture.md`](architecture.md)
 - 三个案例：[`cases.md`](cases.md)
 - 演示视频与讲稿：[`demo-video.webm`](demo-video.webm)、[`demo-script.md`](demo-script.md)

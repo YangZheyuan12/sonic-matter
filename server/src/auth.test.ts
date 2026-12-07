@@ -6,10 +6,10 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import express from 'express'
 import { createAuth } from './auth.ts'
-import { AuthStore, SESSION_TTL_MS, LOGIN_WINDOW_MS } from './authStore.ts'
+import { AuthStore, createRandomPassword, SESSION_TTL_MS, LOGIN_WINDOW_MS } from './authStore.ts'
 import { errorHandler, requestContext } from './http.ts'
 
-const passwords = { admin: 'test-admin-password-2026!', user: 'test-user-password-2026!' }
+const passwords = { admin: createRandomPassword(), user: createRandomPassword() }
 
 async function fixture(t: TestContext, secureCookie = false, origin?: string) {
   const dir = mkdtempSync(path.join(tmpdir(), 'sonic-auth-http-'))
@@ -159,12 +159,12 @@ test('生产模式仅允许 HTTPS 登录，Cookie 带 Secure 与 __Host 前缀',
 })
 
 test('配置生产 Origin 后，伪造 Host 不能改变允许的来源', async t => {
-  const f = await fixture(t, true, 'https://8.141.109.141')
+  const f = await fixture(t, true, 'https://sonic.example.test')
   assert.equal((await f.login('admin', passwords.admin, {
     'x-forwarded-proto': 'https', host: 'evil.example', origin: 'https://evil.example',
   })).status, 403)
   assert.equal((await f.login('admin', passwords.admin, {
-    'x-forwarded-proto': 'https', origin: 'https://8.141.109.141',
+    'x-forwarded-proto': 'https', origin: 'https://sonic.example.test',
   })).status, 200)
 })
 
