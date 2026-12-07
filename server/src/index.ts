@@ -21,6 +21,7 @@ import { adminConfigRouter } from './adminConfig.ts'
 import { GenerationStore } from './generationStore.ts'
 import { runGeneration } from './generation.ts'
 import { agentRunsRouter } from './agentRuns.ts'
+import { agentRequirementsRouter } from './agentRequirements.ts'
 import { AgentRunStore } from './agent/runStore.ts'
 import {
   agentTimeoutMs,
@@ -220,6 +221,27 @@ app.use('/api/agent/runs', agentRunsRouter({
   store: agentRunStore,
   auth,
   resolvePlanner: (connection) => {
+    const config = resolveAgentConfig(connection)
+    if (!config.apiKey) return { agentKeyAvailable: false }
+    return {
+      agentKeyAvailable: true,
+      model: {
+        generateStructured: (request) => structuredResponse(
+          `${request.systemPrompt}\n\n${request.userPrompt}`,
+          request.outputName,
+          { ...request.outputSchema },
+          z.unknown(),
+          config,
+          request.signal,
+        ),
+      },
+    }
+  },
+}))
+
+app.use('/api/agent/requirements/parse', agentRequirementsRouter({
+  auth,
+  resolveParser: (connection) => {
     const config = resolveAgentConfig(connection)
     if (!config.apiKey) return { agentKeyAvailable: false }
     return {
