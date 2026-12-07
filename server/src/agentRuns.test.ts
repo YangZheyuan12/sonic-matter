@@ -351,3 +351,70 @@ test('客户端自定义 Agent 地址不能指向环回、内网或云元数据�
     assert.doesNotMatch(JSON.stringify(body), /127\.0\.0\.1|10\.0\.0\.8|169\.254\.169\.254/)
   }
 })
+
+test('服务重启后接管过期租约，并从源工程重放到待审批状态', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'sonic-agent-recovery-'))
+  const store = new AgentRunStore(dir)
+  let clock = 20_000
+  const source = project()
+  store.createOwned({
+    run: {
+      id: 'interrupted-run',
+      status: 'executing',
+      instruction: '把主旋律乐器改成大提琴',
+      createdAt: 10_000,
+      updatedAt: 10_100,
+      steps: [{
+        id: 'old-tool-step',
+        kind: 'tool',
+        status: 'running',
+        title: '中断前的工具步骤',
+        toolCalls: [{
+          id: 'old-call',
+          toolName: 'update_track',
+          status: 'running',
+          inputSummary: '{"trackId":"melody"}',
+          startedAt: 10_100,
+        }],
+        startedAt: 10_100,
+      }],
+    },
+    ownerId: 'account-user',
+    constraints,
+    sourceProject: source,
+    recoveryPolicy: 'automatic',
+    executionLease: { owner: 'dead-worker', expiresAt: 15_000 },
+  })
+  const noopAuth = {
+    requireAccount: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
+    protectMutation: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
+  }
+  const router = agentRunsRouter({
+    store,
+    auth: noopAuth,
+    now: () => ++clock,
+    recovery: {
+      workerId: 'restarted-worker',
+      leaseMs: 5_000,
+      pollMs: 60_000,
+      maxAttempts: 1,
+    },
+  })
+  t.after(() => {
+    router.stopRecoveryPolling()
+    store.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  router.recoverInterruptedRuns()
+  let recovered = store.getOwned('interrupted-run', 'account-user')
+  for (let attempt = 0; attempt < 100 && recovered?.run.status !== 'awaiting_approval'; attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, 5))
+    recovered = store.getOwned('interrupted-run', 'account-user')
+  }
+  assert.equal(recovered?.run.status, 'awaiting_approval')
+  assert.equal(recovered?.recoveryAttempts, 1)
+  assert.equal(recovered?.candidateProject?.tracks[0]?.instrument, 'Cello')
+  assert.equal(recovered?.run.steps[0]?.status, 'canceled')
+  assert.ok(recovered?.run.steps.some(step => step.id === 'recovery-01'))
+})

@@ -69,6 +69,10 @@ export type EvaluationConstraint =
 export type AgentRunResource = {
   run: AgentRun
   constraints: EvaluationConstraint[]
+  recovery: {
+    policy: 'automatic' | 'manual'
+    attempts: number
+  }
   requirementContext?: ConfirmedAgentRequirement
   candidateProject?: Project
   approvedProject?: Project

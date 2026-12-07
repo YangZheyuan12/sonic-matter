@@ -32,6 +32,7 @@ const resource = (status: AgentRunStatus): AgentRunResource => ({
     steps: [],
   },
   constraints: [],
+  recovery: { policy: 'automatic', attempts: 0 },
 })
 
 test('Run API 使用统一客户端、保护头和编码后的资源地址', async () => {
@@ -92,6 +93,9 @@ test('Run API 使用统一客户端、保护头和编码后的资源地址', asy
     assert.equal(new Headers(calls[4].init.headers).get('X-Sonic-Auth'), '1')
     assert.equal(JSON.parse(String(calls[0].init.body)).instruction, '增加鼓点')
     assert.equal(JSON.parse(String(calls[0].init.body)).requirementContext.parserSource, 'local')
+    assert.deepEqual((await getAgentRun('run / 1')).recovery, {
+      policy: 'automatic', attempts: 0,
+    })
   } finally {
     globalThis.fetch = original
   }

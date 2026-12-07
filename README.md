@@ -51,6 +51,7 @@ Sonic / Matter 是一个面向游戏音乐创作的交互式 Web Demo。它的�
 - 前端：React 19、TypeScript、Vite、Web Audio API、OfflineAudioContext、lamejs
 - 后端：Node.js、Express、OpenAI SDK、Zod
 - Agent 工作流：指令安全检查 → 规划 → 白名单工具 → 候选快照 → 确定性验收 → 有界修订 → 人工审批
+- Run 恢复：SQLite 活动租约 → 过期接管 → 关闭中断 Trace → 从不可变源工程安全重放；临时客户端 Key 不落盘
 - 工程工作流：JSON Schema / Zod → Project / MIDI JSON → 本地音色渲染
 
 ## 本地启动
@@ -126,7 +127,7 @@ npm run build       # web 生产构建
 
 测试用 Node 自带的 `node:test`，不引入额外依赖，离线也能跑。推送后由 `.github/workflows/ci.yml` 在 Node 24（见 `.nvmrc`）上跑同一套命令。
 
-最近一次完整复验为 2026-11-30：前端 178 项、后端 253 项，共 431 项测试通过；TypeScript 类型检查、lint 和生产构建通过。当前构建仍会提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，功能不受影响，后续会通过按页面与音频编码能力拆包优化首屏体积。
+最近一次完整复验为 2026-11-30：前端 178 项、后端 260 项，共 438 项测试通过；TypeScript 类型检查、lint 和生产构建通过。当前构建仍会提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，功能不受影响，后续会通过按页面与音频编码能力拆包优化首屏体积。
 
 ## 部署（8088 + Nginx）
 

@@ -89,6 +89,12 @@ test('创建 Run 后可按 ID 读取完整的 Step 和 Tool Call', (t) => {
   assert.equal(store.get('missing-run'), null)
 })
 
+test('只检查恢复候选时保持空 Store 惰性，不创建数据库', (t) => {
+  const { store } = tempStore(t)
+  assert.equal(store.hasDatabase(), false)
+  assert.equal(store.hasDatabase(), false)
+})
+
 test('关闭并重新打开 Store 后仍能查询已完成 Run', (t) => {
   const { dir, store } = tempStore(t)
   const finished: AgentRun = run({
@@ -312,10 +318,99 @@ test('确认后的动态要求跨重启持久化，旧资源表会自动增加�
         name: string
       }>
       assert.ok(columns.some(column => column.name === 'requirement_context_json'))
+      for (const name of [
+        'recovery_policy',
+        'recovery_attempts',
+        'execution_owner',
+        'lease_expires_at',
+        'recovery_connection_json',
+      ]) assert.ok(columns.some(column => column.name === name), name)
     } finally {
       migrated.close()
     }
   } finally {
     reopened.close()
   }
+})
+
+test('过期租约只能被原子接管一次，第二次中断达到恢复上限后明确失败', (t) => {
+  const { store } = tempStore(t)
+  const sourceProject = {
+    title: '恢复测试工程', tempo: 90, key: 'C Major', duration: 10,
+    tracks: [{
+      id: 'melody', name: '主旋律', kind: 'midi' as const,
+      instrument: 'Synth Lead', color: '#ffffff', notes: [],
+    }],
+  }
+  store.createOwned({
+    run: run(),
+    ownerId: 'account-user',
+    constraints: [{
+      id: 'duration', type: 'duration_range', minSeconds: 1, maxSeconds: 120,
+    }],
+    sourceProject,
+    recoveryPolicy: 'automatic',
+    recoveryConnection: { model: 'server-model', protocol: 'responses' },
+    executionLease: { owner: 'dead-worker', expiresAt: 1_150 },
+  })
+  store.setCandidateProject('run-1', 'account-user', {
+    ...sourceProject,
+    title: '未确认的内存候选',
+  })
+
+  const claimed = store.claimRecoverableRuns({
+    leaseOwner: 'new-worker',
+    now: 1_200,
+    leaseExpiresAt: 2_200,
+    maxAttempts: 1,
+  })
+  assert.equal(claimed.length, 1)
+  assert.equal(claimed[0]?.run.status, 'planning')
+  assert.equal(claimed[0]?.recoveryAttempts, 1)
+  assert.equal(claimed[0]?.candidateProject, undefined)
+  assert.deepEqual(claimed[0]?.recoveryConnection, {
+    model: 'server-model', protocol: 'responses',
+  })
+  assert.equal(store.claimRecoverableRuns({
+    leaseOwner: 'competing-worker',
+    now: 1_300,
+    leaseExpiresAt: 2_300,
+    maxAttempts: 1,
+  }).length, 0)
+
+  assert.equal(store.releaseExecutionLease('run-1', 'new-worker'), true)
+  const failed = store.failUnrecoverableRuns({ now: 1_400, maxAttempts: 1 })
+  assert.equal(failed.length, 1)
+  assert.equal(failed[0]?.run.status, 'failed')
+  assert.equal(failed[0]?.run.errorCode, 'recovery_limit_reached')
+})
+
+test('依赖客户端临时 Key 的中断 Run 不持久化凭据并明确要求重新发起', (t) => {
+  const { store } = tempStore(t)
+  const sourceProject = {
+    title: '临时凭据工程', tempo: 90, key: 'C Major', duration: 10,
+    tracks: [{
+      id: 'melody', name: '主旋律', kind: 'midi' as const,
+      instrument: 'Synth Lead', color: '#ffffff', notes: [],
+    }],
+  }
+  store.createOwned({
+    run: run({ status: 'planning', steps: [] }),
+    ownerId: 'account-user',
+    constraints: [{
+      id: 'duration', type: 'duration_range', minSeconds: 1, maxSeconds: 120,
+    }],
+    sourceProject,
+    recoveryPolicy: 'manual',
+    recoveryConnection: { model: 'private-model' },
+    executionLease: { owner: 'dead-worker', expiresAt: 1_150 },
+  })
+
+  assert.equal(store.claimRecoverableRuns({
+    leaseOwner: 'new-worker', now: 1_200, leaseExpiresAt: 2_200, maxAttempts: 1,
+  }).length, 0)
+  const failed = store.failUnrecoverableRuns({ now: 1_200, maxAttempts: 1 })
+  assert.equal(failed[0]?.run.status, 'failed')
+  assert.equal(failed[0]?.run.errorCode, 'recovery_credentials_unavailable')
+  assert.doesNotMatch(JSON.stringify(failed[0]), /apiKey|secret/)
 })

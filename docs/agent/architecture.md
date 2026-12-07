@@ -30,6 +30,7 @@ flowchart LR
     R --> TR[Trace / Run Store / 结构化日志]
     E --> TR
     API --> TR
+    TR -->|租约过期，最多恢复 1 次| P
 ```
 
 这里最重要的数据边界是：工具在候选快照上工作，当前工程不会因为 Agent 运行而直接改变。只有 `awaiting_approval` 状态下用户明确批准，前端才把候选工程写入 History；拒绝、冲突、安全拦截和执行失败都保留原工程。
@@ -72,6 +73,14 @@ stateDiagram-v2
 ```
 
 `completed`、`failed`、`canceled` 是不可再迁移的终态。运行通过验证并不等于已经修改工程：它先停在 `awaiting_approval`，这是 Agent 自主执行与用户最终控制之间的硬边界。
+
+## 服务重启恢复
+
+活动 Run 在 SQLite 中保存 `execution_owner`、`lease_expires_at`、`recovery_attempts` 和恢复策略。进程运行时每隔约三分之一租约周期续租；新进程只原子接管租约已过期的 `planning`、`executing`、`validating`、`revising` Run。`awaiting_approval` 已有完整候选工程，不需要重新执行；三个终态也不会复活。
+
+恢复不从某个工具调用中间继续。候选工程在执行过程中位于内存，Trace 摘要不足以重建完整状态，因此系统会把未完成 Step / Tool Call 标记为 `canceled`，清除未确认候选，从持久化 `sourceProject` 重新进入 `planning`。这在当前工具集上是安全的，因为所有工具只修改候选快照，用户批准前没有外部工程写入。每个 Run 最多自动恢复一次；再次中断返回 `recovery_limit_reached`。
+
+模型连接只持久化非敏感的地址、模型名和协议。浏览器临时 API Key 绝不写入数据库，因此依赖临时 Key 的 Run 在重启后返回 `recovery_credentials_unavailable`，要求用户重新发起，不能偷偷改用另一个模型。当前租约实现面向单机或共享 SQLite 的少量进程，不宣称是分布式任务队列。
 
 ## 为什么不使用多 Agent
 

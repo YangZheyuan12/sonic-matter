@@ -65,6 +65,8 @@ Tool Registry（唯一执行边界）
 | Planner 供应商永久挂起 | Run 永远停在 planning | 独立 45 秒规划截止时间；AbortSignal；超时竞速不继续等待不合作的适配器 | `planner_timeout`，Run 进入 `failed` |
 | 工具超时或用户取消 | 后续步骤在错误状态继续执行 | Runner 总超时；每步前检查信号；注册表将取消传播到工具；终态状态机 | `runner_timeout` 或 `canceled`，不启动下一步 |
 | 中间工具成功、后续工具失败 | 部分修改被误当成正式结果 | 修改只发生在候选快照；失败 Trace 记录部分结果；没有批准就不能应用 | Run 进入 `failed`，源工程不变 |
+| 服务进程在工具执行中崩溃 | Run 永久卡住，或重复采用不完整候选 | SQLite 短租约与原子接管；关闭未完成 Trace；清空候选并从不可变源工程重放；最多恢复一次 | 恢复到 `planning`，再次中断为 `recovery_limit_reached` |
+| 恢复需要浏览器临时 API Key | 为续跑而持久化或泄露凭据 | Key 不落库；仅保存非敏感连接元数据；临时 Key Run 禁止自动恢复 | `recovery_credentials_unavailable`，要求重新发起 |
 | 客户端模型地址指向 localhost、内网或元数据地址 | SSRF、读取内部服务 | 客户端自定义地址必须为公开 HTTPS；拒绝 URL 凭据、环回、私网、链路本地和常见元数据主机 | HTTP 400，不创建 Run、不发网络请求 |
 | 日志或 Trace 包含 Key、Token、Cookie、私钥 | 凭据持久化泄漏 | 结构化字段名脱敏；自由文本赋值脱敏；Key/Bearer/PEM 模式脱敏；Trace 写入和读取双重清理 | 只保存 `***` 和必要长度信息 |
 
@@ -83,6 +85,7 @@ Tool Registry（唯一执行边界）
 | 自动修订 | 2 轮 |
 | Planner 截止时间 | 45 秒 |
 | Runner 默认总超时 | 90 秒 |
+| 执行租约 / 自动恢复 | 10 秒短租约 / 最多 1 次 |
 
 这些值是安全默认值，不是永久产品规则。若 Eval 显示合法任务经常触顶，应根据失败分布调整，不能直接删除上限。
 
