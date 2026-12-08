@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
+import { randomBytes } from 'node:crypto'
 import express from 'express'
 import { AuthStore, createRandomPassword } from './authStore.ts'
 import { createAuth } from './auth.ts'
@@ -12,7 +13,7 @@ import { ServiceConfigStore } from './serviceConfigStore.ts'
 import { errorHandler, requestContext } from './http.ts'
 
 const token = createRandomPassword()
-async function fixture(t: TestContext, protection = 'a'.repeat(64)) {
+async function fixture(t: TestContext, protection = randomBytes(32).toString('hex')) {
   const dir = mkdtempSync(path.join(tmpdir(), 'sonic-admin-config-'))
   const accounts = new AuthStore(dir)
   accounts.initializeFixedAccounts({ admin: createRandomPassword(), user: createRandomPassword() })

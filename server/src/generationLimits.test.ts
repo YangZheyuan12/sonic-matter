@@ -4,15 +4,17 @@ import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
+import { randomBytes } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { AuthStore, createRandomPassword } from './authStore.ts'
 import { ServiceConfigStore } from './serviceConfigStore.ts'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'sonic-limit-api-'))
+const configKey = randomBytes(32).toString('hex')
 Object.assign(process.env, {
   SONIC_MATTER_TEST: '1', NODE_ENV: 'development', LOG_LEVEL: 'error',
   AUTH_DIR: path.join(dir, 'auth'), PROJECTS_DIR: path.join(dir, 'projects'), DATA_DIR: path.join(dir, 'generated'),
-  SONIC_CONFIG_KEY: 'e'.repeat(64), CORS_ORIGIN: '', AUTH_ORIGIN: '',
+  SONIC_CONFIG_KEY: configKey, CORS_ORIGIN: '', AUTH_ORIGIN: '',
   SFX_DAILY_LIMIT: '3', GENERATION_RATE_PER_MINUTE: '100', GENERATION_MAX_CONCURRENT: '1',
   PROVIDER_RETRY_ATTEMPTS: '3', OPENAI_API_KEY: '',
 })

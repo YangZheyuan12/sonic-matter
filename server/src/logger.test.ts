@@ -33,13 +33,16 @@ test('redact 替换字符串里出现的密钥形态', () => {
 
 test('redactText 清理自由文本赋值、URL 参数和 PEM 私钥', () => {
   const material = bearerToken()
+  const plainValue = bearerToken()
+  const rawToken = bearerToken()
+  const queryToken = bearerToken()
   const privateKey = `-----BEGIN ${'PRIVATE KEY'}-----\n${material}\n-----END ${'PRIVATE KEY'}-----`
   const redacted = redactText(
-    `apiKey=plain-value Authorization:raw-token ` +
-    `https://example.test/?access_token=query-token ${privateKey}`,
+    `apiKey=${plainValue} Authorization:${rawToken} ` +
+    `https://example.test/?access_token=${queryToken} ${privateKey}`,
   )
 
-  assert.doesNotMatch(redacted, new RegExp(`plain-value|raw-token|query-token|${material}`))
+  for (const secret of [plainValue, rawToken, queryToken, material]) assert.equal(redacted.includes(secret), false)
   assert.match(redacted, /apiKey=\*\*\*/)
   assert.match(redacted, /Authorization:\*\*\*/)
   assert.match(redacted, /access_token=\*\*\*/)
