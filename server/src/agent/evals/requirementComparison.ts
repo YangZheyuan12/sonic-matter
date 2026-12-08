@@ -20,11 +20,54 @@ export type RequirementComparisonConfig = Readonly<{
 
 type ComparisonMetrics = RequirementEvalMetrics & Readonly<{
   modelRequestCount: number
-  estimatedCostUsd: null
+  tokenUsage: RequirementModelUsage | null
+  requestLatencyMs: RequestLatencySummary
+  pricing: RequirementModelPricing | null
+  estimatedCostUsd: number | null
+  costCoverage: 'complete' | 'partial' | 'unavailable'
+}>
+
+export type RequirementModelUsage = Readonly<{
+  measuredRequests: number
+  inputTokens: number
+  cachedInputTokens: number
+  outputTokens: number
+  totalTokens: number
+}>
+
+export type RequirementModelPricing = Readonly<{
+  currency: 'USD'
+  unit: 'per-million-tokens'
+  inputUsd: number
+  cachedInputUsd: number
+  outputUsd: number
+  source: string
+  sourceUrl: string
+  capturedAt: string
+}>
+
+export type MeteredAgentRequirementModel = AgentRequirementModel & Readonly<{
+  readUsage: () => RequirementModelUsage | null
+  pricing: RequirementModelPricing | null
+}>
+
+export type RequestLatencySummary = Readonly<{
+  total: number
+  average: number
+  p50: number
+  p95: number
+  min: number
+  max: number
+}>
+
+export type RequirementComparisonCaseResult = RequirementEvalCaseResult & Readonly<{
+  instruction: string
+  modelRequestMade: boolean
+  modelLatencyMs: number | null
 }>
 
 export type RequirementComparisonReport = Readonly<{
-  schemaVersion: 1
+  schemaVersion: 2
   suite: 'sonic-matter-requirement-comparison'
   mode: 'live-opt-in'
   executedAt: string
@@ -42,11 +85,11 @@ export type RequirementComparisonReport = Readonly<{
   failureDistribution: Readonly<Record<string, number>>
   rounds: readonly Readonly<{
     round: number
-    cases: readonly RequirementEvalCaseResult[]
+    cases: readonly RequirementComparisonCaseResult[]
   }>[]
 }>
 
-function failureReasons(result: RequirementEvalCaseResult): string[] {
+export function failureReasons(result: RequirementEvalCaseResult): string[] {
   if (result.passed) return []
   if (result.errorCode !== undefined) return [`error:${result.errorCode}`]
   const reasons: string[] = []
@@ -56,6 +99,44 @@ function failureReasons(result: RequirementEvalCaseResult): string[] {
   if (result.blockingPassed === false) reasons.push('blocking')
   if (result.confirmabilityPassed === false) reasons.push('confirmability')
   return reasons.length > 0 ? reasons : ['unknown']
+}
+
+function percentile(sortedValues: readonly number[], target: number): number {
+  if (sortedValues.length === 0) return 0
+  const index = Math.ceil(target * sortedValues.length) - 1
+  return sortedValues[Math.max(0, index)] ?? 0
+}
+
+function summarizeLatency(values: readonly number[]): RequestLatencySummary {
+  const rounded = values.map(value => Math.round(value * 100) / 100)
+  const sorted = [...rounded].sort((left, right) => left - right)
+  const total = Math.round(rounded.reduce((sum, value) => sum + value, 0) * 100) / 100
+  return {
+    total,
+    average: rounded.length === 0 ? 0 : Math.round(total / rounded.length * 100) / 100,
+    p50: percentile(sorted, 0.5),
+    p95: percentile(sorted, 0.95),
+    min: sorted[0] ?? 0,
+    max: sorted.at(-1) ?? 0,
+  }
+}
+
+export function estimateRequirementModelCost(
+  usage: RequirementModelUsage,
+  pricing: RequirementModelPricing,
+): number {
+  const uncachedInputTokens = Math.max(0, usage.inputTokens - usage.cachedInputTokens)
+  const cost = (
+    uncachedInputTokens * pricing.inputUsd +
+    usage.cachedInputTokens * pricing.cachedInputUsd +
+    usage.outputTokens * pricing.outputUsd
+  ) / 1_000_000
+  return Math.round(cost * 100_000_000) / 100_000_000
+}
+
+function isMeteredModel(model: AgentRequirementModel): model is MeteredAgentRequirementModel {
+  const candidate = model as Partial<MeteredAgentRequirementModel>
+  return typeof candidate.readUsage === 'function' && 'pricing' in candidate
 }
 
 function delta(model: RequirementEvalMetrics, local: RequirementEvalMetrics) {
@@ -80,26 +161,43 @@ export async function runRequirementComparison(
   config: RequirementComparisonConfig,
   model: AgentRequirementModel,
   executedAt = new Date().toISOString(),
+  now = () => performance.now(),
 ): Promise<RequirementComparisonReport> {
   if (!Number.isSafeInteger(config.rounds) || config.rounds < 1 || config.rounds > 10) {
     throw new Error('REQUIREMENT_EVAL_ROUNDS 必须是 1–10 的整数。')
   }
   let modelRequestCount = 0
+  const requestLatencies: number[] = []
   const countingModel: AgentRequirementModel = {
     async generateStructured(request) {
       modelRequestCount += 1
-      return model.generateStructured(request)
+      const startedAt = now()
+      try {
+        return await model.generateStructured(request)
+      } finally {
+        requestLatencies.push(Math.max(0, now() - startedAt))
+      }
     },
   }
   const rounds: RequirementComparisonReport['rounds'][number][] = []
   for (let round = 1; round <= config.rounds; round += 1) {
-    const cases: RequirementEvalCaseResult[] = []
+    const cases: RequirementComparisonCaseResult[] = []
     for (const evalCase of REQUIREMENT_EVAL_CASES) {
+      const requestCountBefore = modelRequestCount
+      const latencyCountBefore = requestLatencies.length
       const result = await parseAgentRequirement({
         instruction: evalCase.instruction,
         agentKeyAvailable: true,
       }, { model: countingModel })
-      cases.push(scoreRequirementEvalCase(evalCase, result))
+      const modelRequestMade = modelRequestCount > requestCountBefore
+      cases.push({
+        ...scoreRequirementEvalCase(evalCase, result),
+        instruction: evalCase.instruction,
+        modelRequestMade,
+        modelLatencyMs: modelRequestMade
+          ? (requestLatencies[latencyCountBefore] ?? null)
+          : null,
+      })
     }
     rounds.push({ round, cases })
   }
@@ -113,8 +211,15 @@ export async function runRequirementComparison(
       failureDistribution[reason] = (failureDistribution[reason] ?? 0) + 1
     }
   }
+  const usage = isMeteredModel(model) ? model.readUsage() : null
+  const pricing = isMeteredModel(model) ? model.pricing : null
+  const costCoverage = usage === null || pricing === null
+    ? 'unavailable'
+    : usage.measuredRequests === modelRequestCount
+      ? 'complete'
+      : 'partial'
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     suite: 'sonic-matter-requirement-comparison',
     mode: 'live-opt-in',
     executedAt,
@@ -123,7 +228,13 @@ export async function runRequirementComparison(
     model: {
       ...modelMetrics,
       modelRequestCount,
-      estimatedCostUsd: null,
+      tokenUsage: usage,
+      requestLatencyMs: summarizeLatency(requestLatencies),
+      pricing,
+      estimatedCostUsd: usage === null || pricing === null
+        ? null
+        : estimateRequirementModelCost(usage, pricing),
+      costCoverage,
     },
     delta: delta(modelMetrics, localReport.summary),
     failureDistribution,

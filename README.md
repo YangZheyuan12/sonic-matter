@@ -43,7 +43,7 @@ Sonic / Matter 是一个面向游戏音乐创作的交互式 Web Demo。它的�
 
 主观质量可使用 `study:listening:prepare` 生成不泄露条件的随机 A/B 素材包，再用 `study:listening:report` 校验匿名评分并解盲汇总。当前只交付[盲听协议与工具说明](docs/agent/music-quality.md)，仓库没有真实参与者数据，因此不能声称 Agent 音乐已被证明更好听。
 
-同一语料也可运行真实模型对照：确认供应商费用并配置 Key 后，临时设置 `REQUIREMENT_EVAL_LIVE=1`，再执行 `npm run eval:requirements:live`。它固定 temperature 为 0、默认重复 3 轮、禁用 SDK 自动重试，并记录本地/模型差值、实际请求数和失败分布。命令默认拒绝真实调用，四个越权案例在供应商请求前拦截；个人运行结果写入被 Git 忽略的 `server/src/agent/evals/live-reports/`，不会伪装成仓库基线。
+同一语料也可运行真实模型对照：把 Key 只写入被忽略的 `server/.env`，确认供应商费用后临时设置 `REQUIREMENT_EVAL_LIVE=1`，再执行 `npm run eval:requirements:live`。它固定 temperature 为 0、默认重复 3 轮、禁用 SDK 自动重试，并公开成功率、逐条失败案例、实际请求数、平均/P50/P95 延迟、token usage 和估算成本。成本按响应 usage 与报告中的百万 token 单价计算，不等同于供应商账单；拿不到失败请求 usage 时会明确标成部分覆盖。命令默认拒绝真实调用，四个越权案例在供应商请求前拦截；普通运行只写入被 Git 忽略的 `server/src/agent/evals/live-reports/`。只有额外设置 `REQUIREMENT_EVAL_PUBLISH=1` 才会同步生成可提交的 `server/src/agent/evals/reports/requirements-live.{md,json}`，发布前应检查模型、端点与失败输入均可公开。
 
 ## 用户能做什么
 
