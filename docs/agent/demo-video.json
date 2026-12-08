@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "evidenceVersion": "agent-evidence-v1",
+  "durationSeconds": 180,
+  "format": "video/webm",
+  "generatedBy": "npm run demo:agent",
+  "workflow": [
+    "需求解析",
+    "Agent 修改",
+    "验收失败",
+    "自动修订",
+    "人工批准"
+  ]
+}

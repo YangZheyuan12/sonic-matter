@@ -1,5 +1,8 @@
 name: CI
 
+env:
+  EVIDENCE_VERSION: agent-evidence-v1
+
 on:
   push:
     branches: [main]
@@ -11,6 +14,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  evidence-version:
+    name: README / CI / Demo 版本一致性
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: 校验证据版本
+        run: node tools/verify-evidence-version.mjs
+
   web:
     name: web（类型检查 / lint / 单测 / 构建）
     runs-on: ubuntu-latest

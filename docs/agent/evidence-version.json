@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "version": "agent-evidence-v1",
+  "branch": "codex/agent-production-evidence",
+  "baseBranch": "main",
+  "demo": {
+    "path": "docs/agent/demo-video.webm",
+    "metadataPath": "docs/agent/demo-video.json",
+    "durationSeconds": 180
+  }
+}

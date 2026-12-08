@@ -70,9 +70,11 @@ test('架构、案例和演示文档包含第 19 天要求的可复现证据', a
   assert.match(cases, /0 次工具调用/)
   assert.match(cases, /baseline\.json/)
 
-  assert.match(demo, /2–3 分钟/)
+  assert.match(demo, /目标时长 3 分钟/)
   assert.match(demo, /0:00–0:20/)
-  assert.match(demo, /2:20–2:40/)
+  assert.match(demo, /2:45–3:00/)
+  assert.match(demo, /需求解析 → Agent 修改 → 验收失败 → 自动修订 → 人工批准/)
+  assert.match(demo, /agent-evidence-v1/)
   assert.match(demo, /npm run eval:agent/)
 })
 

@@ -44,21 +44,35 @@ test('最终验收报告与 Eval 基线、执行上限保持一致', async () =>
   assert.match(acceptance, new RegExp(`计划步数上限[\\s\\S]*${MAX_PLAN_STEPS} 步`))
   assert.match(acceptance, new RegExp(`自动修订上限[\\s\\S]*${MAX_REVISION_ROUNDS} 轮`))
   for (const document of [readme, acceptance]) {
-    assert.match(document, /2026-12-04/)
+    assert.match(document, /2026-12-08/)
     assert.match(document, /前端 178 项、后端 279 项，共 457 项测试通过/)
     assert.match(document, /542 kB/)
   }
 })
 
-test('最终交付包含三条人工复核路径、面试薄弱点和可播放 WebM', async () => {
-  const [acceptance, interview, packageSource, video, videoInfo] = await Promise.all([
+test('最终交付包含三条人工复核路径、面试薄弱点和版本一致的三分钟 WebM', async () => {
+  const [acceptance, interview, packageSource, video, videoInfo, manifestSource, metadataSource, workflow, readme] = await Promise.all([
     repositoryFile('docs/agent/final-acceptance.md'),
     repositoryFile('docs/agent/interview-qa.md'),
     repositoryFile('package.json'),
     readFile(path.join(repositoryRoot, 'docs/agent/demo-video.webm')),
     stat(path.join(repositoryRoot, 'docs/agent/demo-video.webm')),
+    repositoryFile('docs/agent/evidence-version.json'),
+    repositoryFile('docs/agent/demo-video.json'),
+    repositoryFile('.github/workflows/ci.yml'),
+    repositoryFile('README.md'),
   ])
   const packageJson = JSON.parse(packageSource) as { scripts: Record<string, string> }
+  const manifest = JSON.parse(manifestSource) as {
+    version: string
+    branch: string
+    demo: { durationSeconds: number }
+  }
+  const metadata = JSON.parse(metadataSource) as {
+    evidenceVersion: string
+    durationSeconds: number
+    workflow: string[]
+  }
 
   assert.match(acceptance, /create-01-cello-track/)
   assert.match(acceptance, /modify-02-change-instrument/)
@@ -74,6 +88,14 @@ test('最终交付包含三条人工复核路径、面试薄弱点和可播放 W
   assert.match(interview, /音乐好不好听/)
 
   assert.equal(packageJson.scripts['demo:agent'], 'node tools/record-agent-demo.mjs')
+  assert.equal(packageJson.scripts['verify:evidence-version'], 'node tools/verify-evidence-version.mjs')
   assert.ok(videoInfo.size > 10_000)
   assert.deepEqual([...video.subarray(0, 4)], [0x1a, 0x45, 0xdf, 0xa3])
+  assert.equal(metadata.evidenceVersion, manifest.version)
+  assert.equal(metadata.durationSeconds, 180)
+  assert.equal(manifest.demo.durationSeconds, 180)
+  assert.deepEqual(metadata.workflow, ['需求解析', 'Agent 修改', '验收失败', '自动修订', '人工批准'])
+  assert.ok(readme.includes(`证据版本：\`${manifest.version}\``))
+  assert.ok(readme.includes(`branch=${manifest.branch}`))
+  assert.match(workflow, new RegExp(`EVIDENCE_VERSION: ${manifest.version}`))
 })

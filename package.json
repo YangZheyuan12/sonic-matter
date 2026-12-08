@@ -22,7 +22,8 @@
     "study:listening:prepare": "node server/src/agent/evals/prepareListeningStudy.ts",
     "study:listening:report": "node server/src/agent/evals/reportListeningStudy.ts",
     "demo:agent": "node tools/record-agent-demo.mjs",
+    "verify:evidence-version": "node tools/verify-evidence-version.mjs",
     "build": "npm run build --prefix web",
-    "verify": "npm run typecheck && npm run lint && npm run test && npm run build"
+    "verify": "npm run verify:evidence-version && npm run typecheck && npm run lint && npm run test && npm run build"
   }
 }

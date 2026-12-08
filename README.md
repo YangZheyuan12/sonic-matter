@@ -2,7 +2,9 @@
 
 Sonic / Matter 是一个面向游戏音乐创作的交互式 Web Demo。它的核心不是让模型一次性“吐出一段音频”，而是让 **Audio Director Agent** 把自然语言意图转成可编辑的结构化音乐工程：先规划，只调用白名单工具，在确定性规则下验收，必要时有限修订，最后把差异交给人确认。
 
-[![CI](https://github.com/YangZheyuan12/sonic-matter/actions/workflows/ci.yml/badge.svg)](https://github.com/YangZheyuan12/sonic-matter/actions/workflows/ci.yml)
+[![CI](https://github.com/YangZheyuan12/sonic-matter/actions/workflows/ci.yml/badge.svg?branch=codex/agent-production-evidence)](https://github.com/YangZheyuan12/sonic-matter/actions/workflows/ci.yml?query=branch%3Acodex%2Fagent-production-evidence)
+
+证据版本：`agent-evidence-v1`。README、CI 与[三分钟 Agent 闭环 Demo](docs/agent/demo-video.webm)共同读取或校验 [`docs/agent/evidence-version.json`](docs/agent/evidence-version.json)；运行 `npm run verify:evidence-version` 可防止三者指向不同版本。
 
 ## 先用 5 分钟理解 Agent
 
@@ -135,7 +137,7 @@ npm run eval:security # 32 个固定安全案例，不调用付费模型
 
 测试用 Node 自带的 `node:test`，不引入额外依赖，离线也能跑。推送后由 `.github/workflows/ci.yml` 在 Node 24（见 `.nvmrc`）上跑同一套命令。
 
-最近一次完整复验为 2026-12-04：前端 178 项、后端 279 项，共 457 项测试通过；TypeScript 类型检查、lint 和生产构建通过。当前构建仍会提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，功能不受影响，后续会通过按页面与音频编码能力拆包优化首屏体积。
+最近一次完整复验为 2026-12-08：前端 178 项、后端 279 项，共 457 项测试通过；证据版本一致性、TypeScript 类型检查、lint 和生产构建通过。当前构建仍会提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，功能不受影响，后续会通过按页面与音频编码能力拆包优化首屏体积。
 
 ## 部署（8088 + Nginx）
 
