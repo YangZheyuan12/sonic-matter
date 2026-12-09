@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -69,8 +70,16 @@ test('最终交付包含三条人工复核路径、面试薄弱点和版本一�
     demo: { durationSeconds: number }
   }
   const metadata = JSON.parse(metadataSource) as {
+    schemaVersion: number
     evidenceVersion: string
     durationSeconds: number
+    recordingMode: string
+    width: number
+    height: number
+    framesPerSecond: number
+    hasAudio: boolean
+    bytes: number
+    sha256: string
     workflow: string[]
   }
 
@@ -92,7 +101,13 @@ test('最终交付包含三条人工复核路径、面试薄弱点和版本一�
   assert.ok(videoInfo.size > 10_000)
   assert.deepEqual([...video.subarray(0, 4)], [0x1a, 0x45, 0xdf, 0xa3])
   assert.equal(metadata.evidenceVersion, manifest.version)
+  assert.equal(metadata.schemaVersion, 2)
   assert.equal(metadata.durationSeconds, 180)
+  assert.equal(metadata.recordingMode, 'deterministic-browser-canvas')
+  assert.deepEqual([metadata.width, metadata.height, metadata.framesPerSecond], [960, 540, 8])
+  assert.equal(metadata.hasAudio, false)
+  assert.equal(metadata.bytes, videoInfo.size)
+  assert.equal(metadata.sha256, createHash('sha256').update(video).digest('hex'))
   assert.equal(manifest.demo.durationSeconds, 180)
   assert.deepEqual(metadata.workflow, ['需求解析', 'Agent 修改', '验收失败', '自动修订', '人工批准'])
   assert.ok(readme.includes(`证据版本：\`${manifest.version}\``))

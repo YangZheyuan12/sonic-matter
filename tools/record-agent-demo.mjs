@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -11,10 +12,15 @@ const outputPath = path.join(repositoryRoot, manifest.demo.path)
 const metadataPath = path.join(repositoryRoot, manifest.demo.metadataPath)
 const durationMs = manifest.demo.durationSeconds * 1000
 const demoMetadata = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   evidenceVersion: manifest.version,
   durationSeconds: manifest.demo.durationSeconds,
   format: 'video/webm',
+  recordingMode: 'deterministic-browser-canvas',
+  width: 960,
+  height: 540,
+  framesPerSecond: 8,
+  hasAudio: false,
   generatedBy: 'npm run demo:agent',
   workflow: ['需求解析', 'Agent 修改', '验收失败', '自动修订', '人工批准'],
 }
@@ -103,9 +109,14 @@ const server = createServer((request, response) => {
         if (video.length < 10_000 || !video.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) {
           throw new Error('Chrome 返回的内容不是有效的 WebM 视频。')
         }
+        const metadata = {
+          ...demoMetadata,
+          bytes: video.length,
+          sha256: createHash('sha256').update(video).digest('hex'),
+        }
         await Promise.all([
           writeFile(outputPath, video),
-          writeFile(metadataPath, `${JSON.stringify(demoMetadata, null, 2)}\n`, 'utf8'),
+          writeFile(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`, 'utf8'),
         ])
         response.writeHead(204).end()
         resolveUpload(video.length)
