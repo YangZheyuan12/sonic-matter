@@ -46,7 +46,7 @@ test('轮询五步状态并在审批后写入工程历史', async ({ page }) => 
   await expect(trace(page)).toContainText('未通过规则：required-instrument-cello。')
   await expect(trace(page)).toContainText('必须包含乐器：Cello')
 
-  expect(mock.polls()).toBeGreaterThanOrEqual(4)
+  expect(mock.polls()).toBeGreaterThanOrEqual(5)
 
   const review = page.getByRole('region', { name: 'Agent 工程修改审阅' })
   await expect(review).toBeVisible()
@@ -56,6 +56,8 @@ test('轮询五步状态并在审批后写入工程历史', async ({ page }) => 
   await page.getByRole('button', { name: '批准并应用' }).click()
 
   await expect(page.getByText('已批准并加入工程历史；可点击撤销恢复批准前状态。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '主旋律大提琴', exact: true })).toBeVisible()
+  await expect(page.locator('.history-status')).toContainText('最近：批准 Agent 工程修改')
   expect(mock.decisions()).toEqual(['approve'])
 })
 
@@ -64,10 +66,13 @@ test('拒绝候选工程时当前工程保持不变', async ({ page }) => {
   await startRun(page)
 
   await expect(trace(page)).toContainText('等待用户审批')
+  await expect(page.getByRole('button', { name: '主旋律大提琴', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: '拒绝候选' }).click()
 
   await expect(page.getByText('已拒绝候选工程，当前工程保持不变。')).toBeVisible()
   await expect(page.getByRole('button', { name: '批准并应用' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '主旋律大提琴', exact: true })).toHaveCount(0)
+  await expect(page.locator('.history-status')).toContainText('初始工程')
   expect(mock.decisions()).toEqual(['reject'])
 })
 
@@ -87,4 +92,5 @@ test('执行中取消 Run 后停止轮询', async ({ page }) => {
   const settled = mock.polls()
   await page.waitForTimeout(2_500)
   expect(mock.polls()).toBe(settled)
+  expect(mock.decisions()).toEqual([])
 })

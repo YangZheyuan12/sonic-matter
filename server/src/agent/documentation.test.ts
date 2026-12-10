@@ -203,6 +203,7 @@ test('盲听文档说明公开与私有边界且不伪造参与者结果', async
 
 test('README 的可复现证据区块指向真实存在的入口', async () => {
   const readme = await readRepositoryFile('README.md')
+  const playwrightConfig = await readRepositoryFile('web/playwright.config.ts')
   const demoMetadata = JSON.parse(await readRepositoryFile('docs/agent/demo-video.json')) as {
     format: string
     recordingMode: string
@@ -249,6 +250,8 @@ test('README 的可复现证据区块指向真实存在的入口', async () => {
   }
   assert.equal(webPackage.scripts['test:e2e'], 'playwright test')
   assert.ok(webPackage.devDependencies['@playwright/test'], 'web 必须以 devDependency 安装 @playwright/test。')
+  assert.match(playwrightConfig, /node \.\/node_modules\/vite\/bin\/vite\.js --host 127\.0\.0\.1/)
+  assert.match(playwrightConfig, /PLAYWRIGHT_USE_SYSTEM_CHROME/)
 })
 
 test('CI 同时跑浏览器 E2E 与四套离线评测，且不跑 live eval', async () => {
@@ -257,7 +260,8 @@ test('CI 同时跑浏览器 E2E 与四套离线评测，且不跑 live eval', as
   assert.match(workflow, /npx playwright install --with-deps chromium/)
   assert.match(workflow, /npm run test:e2e/)
   assert.match(workflow, /actions\/upload-artifact@v4/)
-  assert.match(workflow, /path: web\/playwright-report\//)
+  assert.match(workflow, /web\/playwright-report\//)
+  assert.match(workflow, /web\/test-results\//)
 
   assert.match(workflow, /agent-evidence:/)
   assert.match(workflow, /npm run eval:agent/)

@@ -160,7 +160,7 @@ npm run test:e2e    # 3 个浏览器流程；首次需 npx playwright install --
 
 测试用 Node 自带的 `node:test`，不引入额外依赖，离线也能跑。推送后由 `.github/workflows/ci.yml` 在 Node 24（见 `.nvmrc`）上跑同一套命令。
 
-浏览器 E2E 不进 `verify`：它需要先下载 Chromium，而 `verify` 要在没有浏览器的环境里也能跑。CI 的 web job 会单独安装 Chromium、跑 `npm run test:e2e`，失败时上传 `web/playwright-report/`；`agent-evidence` job 会重跑四套离线评测，并要求 `README.md` 与 `server/src/agent/evals/reports` 零漂移。
+浏览器 E2E 不进 `verify`：它需要先下载 Chromium，而 `verify` 要在没有浏览器的环境里也能跑。CI 的 web job 会单独安装 Chromium、跑 `npm run test:e2e`，失败时上传 `web/playwright-report/` 与 `web/test-results/`（含 trace）；`agent-evidence` job 会重跑四套离线评测，并要求 `README.md` 与 `server/src/agent/evals/reports` 零漂移。
 
 最近一次完整复验为 2026-12-10：前端 178 项、后端 284 项，共 462 项测试通过；另外 3 个 Playwright 流程（轮询+批准、拒绝、取消）在 Chromium 中通过；证据版本一致性、TypeScript 类型检查、lint、生产构建与四套离线评测零漂移均通过。当前构建仍会提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，功能不受影响，后续会通过按页面与音频编码能力拆包优化首屏体积。
 
