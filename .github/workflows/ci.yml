@@ -46,6 +46,16 @@ jobs:
         run: npm run lint
       - name: 单元测试
         run: npm test
+      - name: 安装 Chromium
+        run: npx playwright install --with-deps chromium
+      - name: 浏览器端到端测试
+        run: npm run test:e2e
+      - name: 上传 Playwright Trace
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: web/playwright-report/
       - name: 生产构建
         run: npm run build
 
@@ -68,3 +78,29 @@ jobs:
         run: npm run typecheck
       - name: 单元测试
         run: npm test
+
+  # 四套离线评测必须能在干净环境里重跑出与仓库完全一致的结果；
+  # 报告一旦漂移就说明 README 指标或 baseline 被手工改动过。
+  # 这里刻意不跑 live eval：会产生费用、需要 Secret，模型波动还会阻塞每个 PR。
+  agent-evidence:
+    name: Agent 离线评测与报告一致性
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: 安装依赖
+        run: npm ci --prefix server
+      - name: 离线 Agent Eval
+        run: npm run eval:agent
+      - name: 要求解析 Eval
+        run: npm run eval:requirements
+      - name: 安全回归 Eval
+        run: npm run eval:security
+      - name: 音乐质量代理 Eval
+        run: npm run eval:quality
+      - name: 报告不得漂移
+        run: git diff --exit-code -- README.md server/src/agent/evals/reports

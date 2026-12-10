@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -11,8 +11,17 @@ import {
 const currentDir = path.dirname(fileURLToPath(import.meta.url))
 const repositoryRoot = path.resolve(currentDir, '../../..')
 
+const repositoryPath = (relativePath: string) => path.join(repositoryRoot, relativePath)
+
 async function readRepositoryFile(relativePath: string): Promise<string> {
-  return readFile(path.join(repositoryRoot, relativePath), 'utf8')
+  return readFile(repositoryPath(relativePath), 'utf8')
+}
+
+/** 文件存在且非空；文档里链接的入口必须先真实存在，才能写进 README。 */
+async function assertRepositoryFileExists(relativePath: string): Promise<void> {
+  const info = await stat(repositoryPath(relativePath))
+  assert.ok(info.isFile(), `${relativePath} 必须是文件。`)
+  assert.ok(info.size > 0, `${relativePath} 不能是空文件。`)
 }
 
 test('README 首屏说明 Agent 目标、执行、评估和单 Agent 取舍', async () => {
@@ -190,4 +199,95 @@ test('盲听文档说明公开与私有边界且不伪造参与者结果', async
   assert.match(acceptance, /真实评分 0/)
   assert.match(interview, /不能用工具链本身冒充质量结论/)
   assert.equal(JSON.parse(example).dimensions.length, 4)
+})
+
+test('README 的可复现证据区块指向真实存在的入口', async () => {
+  const readme = await readRepositoryFile('README.md')
+  const demoMetadata = JSON.parse(await readRepositoryFile('docs/agent/demo-video.json')) as {
+    format: string
+    recordingMode: string
+    durationSeconds: number
+  }
+
+  assert.match(readme, /## 可复现证据/)
+  assert.match(readme, /npm run verify/)
+  assert.match(readme, /20 个固定案例/)
+  assert.match(readme, /npm run test:e2e/)
+  assert.match(readme, /npm run demo:agent/)
+  assert.match(readme, /docs\/agent\/live-requirement-eval\.md/)
+  assert.match(readme, /docs\/agent\/demo-video\.webm/)
+  assert.match(readme, /docs\/agent\/demo-script\.md/)
+  assert.match(readme, /actions\/workflows\/ci\.yml/)
+
+  // 链接目标必须存在：README 不允许指向没写的文档或没录的视频。
+  for (const relativePath of [
+    'docs/agent/live-requirement-eval.md',
+    'docs/agent/demo-video.webm',
+    'docs/agent/demo-script.md',
+    'web/playwright.config.ts',
+    'web/e2e/agent-run.spec.ts',
+    'web/e2e/mockAgentApi.ts',
+  ]) {
+    await assertRepositoryFileExists(relativePath)
+  }
+
+  // 视频必须是有效 WebM，且 README 说的「确定性回放」与录制元数据一致。
+  const video = await readFile(repositoryPath('docs/agent/demo-video.webm'))
+  assert.ok(
+    video.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3])),
+    'docs/agent/demo-video.webm 不是有效的 WebM 文件。',
+  )
+  assert.ok(video.length > 10_000, 'docs/agent/demo-video.webm 过小，可能是占位文件。')
+  assert.equal(demoMetadata.format, 'video/webm')
+  assert.equal(demoMetadata.recordingMode, 'deterministic-browser-canvas')
+  assert.match(readme, /确定性回放/)
+
+  // Playwright 必须由脚本暴露，而不是只在 CI 里手写命令。
+  const webPackage = JSON.parse(await readRepositoryFile('web/package.json')) as {
+    scripts: Record<string, string>
+    devDependencies: Record<string, string>
+  }
+  assert.equal(webPackage.scripts['test:e2e'], 'playwright test')
+  assert.ok(webPackage.devDependencies['@playwright/test'], 'web 必须以 devDependency 安装 @playwright/test。')
+})
+
+test('CI 同时跑浏览器 E2E 与四套离线评测，且不跑 live eval', async () => {
+  const workflow = await readRepositoryFile('.github/workflows/ci.yml')
+
+  assert.match(workflow, /npx playwright install --with-deps chromium/)
+  assert.match(workflow, /npm run test:e2e/)
+  assert.match(workflow, /actions\/upload-artifact@v4/)
+  assert.match(workflow, /path: web\/playwright-report\//)
+
+  assert.match(workflow, /agent-evidence:/)
+  assert.match(workflow, /npm run eval:agent/)
+  assert.match(workflow, /npm run eval:requirements/)
+  assert.match(workflow, /npm run eval:security/)
+  assert.match(workflow, /npm run eval:quality/)
+  assert.match(workflow, /git diff --exit-code -- README\.md server\/src\/agent\/evals\/reports/)
+
+  // live eval 会产生费用、需要 Secret，模型波动还会阻塞每个 PR，因此不进 CI。
+  assert.doesNotMatch(workflow, /eval:requirements:live/)
+  assert.doesNotMatch(workflow, /REQUIREMENT_EVAL_LIVE/)
+})
+
+test('README 明确区分要求解析基线与完整 Agent 成功率', async () => {
+  const readme = await readRepositoryFile('README.md')
+  const publishedLiveReport = await readFile(
+    repositoryPath('server/src/agent/evals/reports/requirements-live.md'),
+    'utf8',
+  ).catch(() => null)
+
+  assert.match(readme, /离线 Eval 验证的是控制链路/)
+  assert.match(readme, /Live Eval 当前只验证要求解析/)
+  assert.match(readme, /不能当成完整 Agent 成功率/)
+  assert.match(readme, /完整 Agent 的开放输入质量仍未被证明/)
+
+  if (publishedLiveReport === null) {
+    // 还没有公开的真实模型报告时，README 只能声明未公开，不能凭空给出真实模型数字。
+    assert.match(readme, /尚未运行|未公开|仍未被证明/)
+    assert.doesNotMatch(readme, /真实模型[^。\n]{0,24}\d+(?:\.\d+)?%/)
+  } else {
+    assert.match(readme, /requirements-live\.md/)
+  }
 })

@@ -14,6 +14,7 @@
     "typecheck": "npm run typecheck --prefix server && npm run typecheck --prefix web",
     "lint": "npm run lint --prefix web",
     "test": "npm run test --prefix web && npm run test --prefix server",
+    "test:e2e": "npm run test:e2e --prefix web",
     "eval:agent": "node server/src/agent/evals/run.ts",
     "eval:quality": "node server/src/agent/evals/runQuality.ts",
     "eval:security": "node server/src/agent/evals/runSecurity.ts",

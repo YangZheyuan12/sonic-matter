@@ -6,6 +6,26 @@ Sonic / Matter 是一个面向游戏音乐创作的交互式 Web Demo。它的�
 
 证据版本：`agent-evidence-v1`。README、CI 与[三分钟 Agent 闭环 Demo](docs/agent/demo-video.webm)共同读取或校验 [`docs/agent/evidence-version.json`](docs/agent/evidence-version.json)；运行 `npm run verify:evidence-version` 可防止三者指向不同版本。
 
+## 可复现证据
+
+| 证据 | 命令 | 它证明什么 |
+| --- | --- | --- |
+| 完整验证 | `npm run verify` | 类型检查、lint、单测与生产构建 |
+| 离线 Agent Eval | `npm run eval:agent` | 20 个固定案例验证控制链路 |
+| 真实模型要求解析基线 | `npm run eval:requirements:live` | 成功率、失败分布、请求数、时延、token 与估算成本 |
+| 浏览器 E2E | `npm run test:e2e` | 轮询、批准、拒绝、取消四个交互行为 |
+| 三分钟产品演示 | `npm run demo:agent` | 确定性回放，不产生付费调用 |
+
+入口：[真实模型要求解析基线说明](docs/agent/live-requirement-eval.md) · [三分钟演示视频](docs/agent/demo-video.webm) · [演示稿](docs/agent/demo-script.md) · [GitHub Actions CI](https://github.com/YangZheyuan12/sonic-matter/actions/workflows/ci.yml)
+
+这五种证据的边界不同，不能互相替代：
+
+- **离线 Eval 验证的是控制链路。** 固定离线适配器下，规划、白名单工具、确定性验收、有界修订、安全拒绝与人工批准可以重复通过；它不衡量模型在开放输入上的表现。
+- **Live Eval 当前只验证要求解析。** 它测自然语言到约束、偏好、冲突与越权拒绝的解析质量，不覆盖 Planner、工具执行、验收、修订与审批，因此不能当成完整 Agent 成功率。[说明与口径](docs/agent/live-requirement-eval.md)
+- **视频使用确定性 Fixture。** 演示由 Chrome 按固定时间线渲染，`npm run demo:agent` 可重新生成同一份文件；它不冒充真实 UI 录屏，也不冒充真实模型性能。
+- **Playwright 使用真实 Chromium、Mock API。** 跑的是真实 React 应用与真实轮询、取消、审批逻辑，只有 `/api/**` 是脚本响应，所以不需要后端和 Key，也不会产生付费调用。
+- **完整 Agent 的开放输入质量仍未被证明。** 20 个离线案例是固定语料，15 个要求解析案例同样是回归集；仓库没有任何真实用户规模或开放输入的统计结论。
+
 ## 先用 5 分钟理解 Agent
 
 - **问题**：直接生成音频难以解释、难以局部修改，也很难证明约束真的满足。
@@ -129,15 +149,20 @@ npm run typecheck   # server: tsc --noEmit，web: tsc -b
 npm run lint        # oxlint
 npm test            # node:test（web + server 的全部用例）
 npm run build       # web 生产构建
+npm run eval:agent  # 20 个固定离线案例，验证控制链路
+npm run eval:requirements # 15 个固定中文要求解析案例
 npm run eval:quality # 8 个客观音乐质量代理案例
 npm run eval:security # 32 个固定安全案例，不调用付费模型
+npm run test:e2e    # 3 个浏览器流程；首次需 npx playwright install --with-deps chromium
 ```
 
 只检查一个包时，可以进到对应目录跑 `npm ci ; npm run verify`——`server/` 与 `web/` 各自都有一个 `verify` 脚本。
 
 测试用 Node 自带的 `node:test`，不引入额外依赖，离线也能跑。推送后由 `.github/workflows/ci.yml` 在 Node 24（见 `.nvmrc`）上跑同一套命令。
 
-最近一次完整复验为 2026-12-08：前端 178 项、后端 279 项，共 457 项测试通过；证据版本一致性、TypeScript 类型检查、lint 和生产构建通过。当前构建仍会提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，功能不受影响，后续会通过按页面与音频编码能力拆包优化首屏体积。
+浏览器 E2E 不进 `verify`：它需要先下载 Chromium，而 `verify` 要在没有浏览器的环境里也能跑。CI 的 web job 会单独安装 Chromium、跑 `npm run test:e2e`，失败时上传 `web/playwright-report/`；`agent-evidence` job 会重跑四套离线评测，并要求 `README.md` 与 `server/src/agent/evals/reports` 零漂移。
+
+最近一次完整复验为 2026-12-10：前端 178 项、后端 284 项，共 462 项测试通过；另外 3 个 Playwright 流程（轮询+批准、拒绝、取消）在 Chromium 中通过；证据版本一致性、TypeScript 类型检查、lint、生产构建与四套离线评测零漂移均通过。当前构建仍会提示主 JavaScript 包约 542 kB（gzip 约 176 kB）超过 500 kB 建议线，功能不受影响，后续会通过按页面与音频编码能力拆包优化首屏体积。
 
 ## 部署（8088 + Nginx）
 
