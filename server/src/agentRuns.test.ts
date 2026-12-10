@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -11,11 +12,6 @@ import { errorHandler, requestContext } from './http.ts'
 import { agentRunsRouter } from './agentRuns.ts'
 import { createAgentPlan } from './agent/planner.ts'
 import { AgentRunStore } from './agent/runStore.ts'
-
-const passwords = {
-  admin: 'agent-run-admin-password-2026!',
-  user: 'agent-run-user-password-2026!',
-}
 
 const project = () => ({
   title: 'Run API 测试工程',
@@ -40,13 +36,56 @@ const constraints = [{
 
 type RunResponse = {
   run: { id: string; status: string; updatedAt: number; errorCode?: string; errorMessage?: string }
+  requirementContext?: { parserSource: string; confirmedAt: number; preferences: unknown[] }
   candidateProject?: ReturnType<typeof project>
   approvedProject?: ReturnType<typeof project>
   decision?: 'approved' | 'rejected'
   idempotent?: boolean
 }
 
+const dynamicInstruction = '总时长不超过 20 秒，至少 2 条轨道。整体压抑。'
+const dynamicConstraints = [{
+  id: 'req-duration-range-01',
+  type: 'duration_range' as const,
+  minSeconds: 1,
+  maxSeconds: 20,
+}, {
+  id: 'req-track-count-01',
+  type: 'track_count' as const,
+  min: 2,
+  max: 32,
+}]
+const dynamicRequirement = {
+  schemaVersion: 1 as const,
+  instruction: dynamicInstruction,
+  parserSource: 'local' as const,
+  constraints: dynamicConstraints.map((constraint, index) => ({
+    constraint,
+    source: 'local_fallback' as const,
+    sourceText: index === 0 ? '总时长不超过 20 秒' : '至少 2 条轨道',
+    confidence: 'exact' as const,
+    editable: true,
+    requiresConfirmation: true as const,
+  })),
+  preferences: [{
+    id: 'req-preference-01',
+    description: '整体压抑',
+    sourceText: '整体压抑',
+    machineCheckable: false as const,
+  }],
+  warnings: [{
+    code: 'local_parser_limited' as const,
+    message: '当前使用本地保守解析。',
+  }],
+  blockingIssues: [],
+  requiresConfirmation: true as const,
+}
+
 async function fixture(t: TestContext) {
+  const passwords = {
+    admin: randomBytes(24).toString('base64url'),
+    user: randomBytes(24).toString('base64url'),
+  }
   const dir = mkdtempSync(path.join(tmpdir(), 'sonic-agent-run-api-'))
   const authStore = new AuthStore(dir)
   authStore.initializeFixedAccounts(passwords)
@@ -176,6 +215,54 @@ test('只通过 HTTP 可创建、查询并幂等批准一次完整 Run', async (
   assert.equal(missingId.status, 404)
 })
 
+test('动态要求确认记录由服务端校验、加确认时间并随 Run 持久返回', async (t) => {
+  const f = await fixture(t)
+  const user = await f.login('user')
+  const created = await f.mutation('/api/agent/runs', user, {
+    instruction: dynamicInstruction,
+    project: project(),
+    constraints: dynamicConstraints,
+    requirementContext: dynamicRequirement,
+  })
+  assert.equal(created.status, 202)
+  const createdBody = await created.json() as RunResponse
+  assert.equal(createdBody.requirementContext?.parserSource, 'local')
+  assert.equal(createdBody.requirementContext?.preferences.length, 1)
+  assert.equal(typeof createdBody.requirementContext?.confirmedAt, 'number')
+
+  const loaded = await f.request(`/api/agent/runs/${createdBody.run.id}`, {
+    headers: { cookie: user },
+  })
+  assert.equal(loaded.status, 200)
+  const loadedBody = await loaded.json() as RunResponse
+  assert.deepEqual(loadedBody.requirementContext, createdBody.requirementContext)
+
+  const mismatched = await f.mutation('/api/agent/runs', user, {
+    instruction: dynamicInstruction,
+    project: project(),
+    constraints: [{ ...dynamicConstraints[0], maxSeconds: 21 }, dynamicConstraints[1]],
+    requirementContext: dynamicRequirement,
+  })
+  assert.equal(mismatched.status, 400)
+  assert.match((await mismatched.json() as { error: string }).error, /约束不一致/)
+
+  const blocked = await f.mutation('/api/agent/runs', user, {
+    instruction: dynamicInstruction,
+    project: project(),
+    constraints: dynamicConstraints,
+    requirementContext: {
+      ...dynamicRequirement,
+      blockingIssues: [{
+        code: 'empty_duration_intersection',
+        message: '时长范围没有交集。',
+        relatedConstraintIds: ['req-duration-range-01'],
+      }],
+    },
+  })
+  assert.equal(blocked.status, 400)
+  assert.match((await blocked.json() as { error: string }).error, /阻塞冲突/)
+})
+
 test('拒绝操作可安全重放，批准已拒绝 Run 会明确冲突', async (t) => {
   const f = await fixture(t)
   const user = await f.login('user')
@@ -256,11 +343,78 @@ test('客户端自定义 Agent 地址不能指向环回、内网或云元数据�
       instruction: '检查工程',
       project: project(),
       constraints,
-      agent: { baseUrl, apiKey: 'not-a-real-secret', model: 'test-model' },
+      agent: { baseUrl, apiKey: randomBytes(24).toString('base64url'), model: 'test-model' },
     })
     assert.equal(response.status, 400, baseUrl)
     const body = await response.json() as { code: string; error: string; detail?: string }
     assert.equal(body.code, 'bad_request')
     assert.doesNotMatch(JSON.stringify(body), /127\.0\.0\.1|10\.0\.0\.8|169\.254\.169\.254/)
   }
+})
+
+test('服务重启后接管过期租约，并从源工程重放到待审批状态', async (t) => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'sonic-agent-recovery-'))
+  const store = new AgentRunStore(dir)
+  let clock = 20_000
+  const source = project()
+  store.createOwned({
+    run: {
+      id: 'interrupted-run',
+      status: 'executing',
+      instruction: '把主旋律乐器改成大提琴',
+      createdAt: 10_000,
+      updatedAt: 10_100,
+      steps: [{
+        id: 'old-tool-step',
+        kind: 'tool',
+        status: 'running',
+        title: '中断前的工具步骤',
+        toolCalls: [{
+          id: 'old-call',
+          toolName: 'update_track',
+          status: 'running',
+          inputSummary: '{"trackId":"melody"}',
+          startedAt: 10_100,
+        }],
+        startedAt: 10_100,
+      }],
+    },
+    ownerId: 'account-user',
+    constraints,
+    sourceProject: source,
+    recoveryPolicy: 'automatic',
+    executionLease: { owner: 'dead-worker', expiresAt: 15_000 },
+  })
+  const noopAuth = {
+    requireAccount: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
+    protectMutation: (_req: express.Request, _res: express.Response, next: express.NextFunction) => next(),
+  }
+  const router = agentRunsRouter({
+    store,
+    auth: noopAuth,
+    now: () => ++clock,
+    recovery: {
+      workerId: 'restarted-worker',
+      leaseMs: 5_000,
+      pollMs: 60_000,
+      maxAttempts: 1,
+    },
+  })
+  t.after(() => {
+    router.stopRecoveryPolling()
+    store.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+
+  router.recoverInterruptedRuns()
+  let recovered = store.getOwned('interrupted-run', 'account-user')
+  for (let attempt = 0; attempt < 100 && recovered?.run.status !== 'awaiting_approval'; attempt += 1) {
+    await new Promise(resolve => setTimeout(resolve, 5))
+    recovered = store.getOwned('interrupted-run', 'account-user')
+  }
+  assert.equal(recovered?.run.status, 'awaiting_approval')
+  assert.equal(recovered?.recoveryAttempts, 1)
+  assert.equal(recovered?.candidateProject?.tracks[0]?.instrument, 'Cello')
+  assert.equal(recovered?.run.steps[0]?.status, 'canceled')
+  assert.ok(recovered?.run.steps.some(step => step.id === 'recovery-01'))
 })

@@ -36,6 +36,14 @@ export default function AgentTracePanel({ controller }: { controller: AgentRunCo
 
     <div className="trace-goal"><small>用户目标</small><p>{safeTraceText(run.instruction, 220)}</p></div>
 
+    {resource.requirementContext && <div className="trace-requirement-context">
+      <small>确认记录</small>
+      <p>{resource.requirementContext.parserSource === 'model' ? '模型解析' : '本地保守解析'} · {new Date(resource.requirementContext.confirmedAt).toLocaleString('zh-CN')}</p>
+      {resource.requirementContext.preferences.length > 0 && <ul>
+        {resource.requirementContext.preferences.map(preference => <li key={preference.id}>{safeTraceText(preference.description, 120)}</li>)}
+      </ul>}
+    </div>}
+
     <div className="trace-constraints">
       <small>验收约束</small>
       <ul>{resource.constraints.map(constraint => <li key={constraint.id}>{constraintText(constraint)}</li>)}</ul>

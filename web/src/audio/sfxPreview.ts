@@ -1,60 +1,56 @@
 // 显式带 .ts 后缀：与源码同目录的测试用 Node 原生 TS 支持运行（node --test），
 // 原生运行时不支持省略扩展名的相对导入；Vite 与 tsc 均已开启 allowImportingTsExtensions。
 import { LOCAL_SOUND_CLIP_PREFIX } from '../project/model.ts'
+import { normalizeSoundMixer, synthEndPitch, synthEnvelope, type SoundMixer } from './synth.ts'
+
+export type { SoundMixer } from './synth.ts'
 
 let previewContext: AudioContext | null = null
 let activeNodes: AudioScheduledSourceNode[] = []
 
-export type SoundMixer = { length: number; density: number; brightness: number; space: number; compact: number }
-
 /** 把“描述 + 调音台参数”画成一段声音图，返回本次创建的音频源，便于停止。
  *  实时试听与离线渲染共用同一套合成逻辑，保证试听和加入工程后的声音一致。 */
-function buildSoundGraph(context: BaseAudioContext, description: string, mixer: SoundMixer, startTime: number) {
+function buildSoundGraph(context: BaseAudioContext, _description: string, mixer: SoundMixer, startTime: number) {
   const sources: AudioScheduledSourceNode[] = []
-  const duration = Math.max(.25, Math.min(6, mixer.length))
+  const normalized = normalizeSoundMixer(mixer)
+  const { duration, attack, decay, peak, sustain } = synthEnvelope(normalized)
   const master = context.createGain()
   const filter = context.createBiquadFilter()
   const wet = context.createDelay(1)
   const feedback = context.createGain()
-  const space = Math.max(0, Math.min(1, mixer.space / 100))
+  const space = normalized.space / 100
   master.gain.setValueAtTime(.0001, startTime)
-  master.gain.linearRampToValueAtTime(.18, startTime + Math.min(.05, duration / 5))
+  master.gain.linearRampToValueAtTime(peak, startTime + attack)
+  master.gain.exponentialRampToValueAtTime(sustain, startTime + decay)
   master.gain.exponentialRampToValueAtTime(.0001, startTime + duration)
   filter.type = 'lowpass'
-  filter.frequency.value = 700 + mixer.brightness * 42
+  filter.frequency.value = 320 + normalized.brightness * 78
+  filter.Q.value = .7 + normalized.brightness / 30
   wet.delayTime.value = .08 + space * .32
-  feedback.gain.value = space * .28
+  feedback.gain.value = space * .3
   master.connect(filter).connect(context.destination)
-  master.connect(wet).connect(feedback).connect(wet)
+  filter.connect(wet).connect(feedback).connect(wet)
   wet.connect(context.destination)
-  const lower = description.toLowerCase()
-  const isBird = /鸟|bird|叫/.test(lower)
-  const isWind = /风|wind|气流/.test(lower)
-  const isMetal = /金属|metal|钟|冰|ice/.test(lower)
-  if (isWind) {
+
+  const oscillator = context.createOscillator()
+  oscillator.type = normalized.waveform
+  oscillator.frequency.setValueAtTime(normalized.pitch, startTime)
+  oscillator.frequency.exponentialRampToValueAtTime(synthEndPitch(normalized), startTime + duration)
+  oscillator.connect(master)
+  oscillator.start(startTime)
+  oscillator.stop(startTime + duration + .02)
+  sources.push(oscillator)
+
+  if (normalized.density > 0) {
     const buffer = context.createBuffer(1, Math.max(1, Math.ceil(context.sampleRate * duration)), context.sampleRate)
     const data = buffer.getChannelData(0)
-    for (let i = 0; i < data.length; i += 1) data[i] = (Math.random() * 2 - 1) * .3
+    for (let i = 0; i < data.length; i += 1) data[i] = (Math.random() * 2 - 1) * .34
     const source = context.createBufferSource(); source.buffer = buffer; source.loop = false
-    const noiseFilter = context.createBiquadFilter(); noiseFilter.type = 'lowpass'; noiseFilter.frequency.value = 500 + mixer.brightness * 24
-    source.connect(noiseFilter).connect(master); source.start(startTime); sources.push(source)
-    return sources
-  }
-  const bursts = Math.max(1, Math.round(1 + mixer.density / 30))
-  for (let index = 0; index < bursts; index += 1) {
-    const start = startTime + (index / bursts) * duration * .75
-    const oscillator = context.createOscillator()
-    const envelope = context.createGain()
-    oscillator.type = isBird ? 'sine' : isMetal ? 'triangle' : 'sawtooth'
-    const base = isBird ? 900 + mixer.brightness * 18 : isMetal ? 420 + mixer.brightness * 12 : 160 + mixer.brightness * 5
-    oscillator.frequency.setValueAtTime(base * (isBird ? .7 : 1), start)
-    oscillator.frequency.exponentialRampToValueAtTime(base * (isBird ? 1.8 : .55), start + Math.min(.22, duration / 3))
-    envelope.gain.setValueAtTime(.0001, start)
-    envelope.gain.linearRampToValueAtTime(.22 / bursts, start + Math.min(.025, duration / 8))
-    envelope.gain.exponentialRampToValueAtTime(.0001, Math.min(startTime + duration, start + (isBird ? .28 : .7)))
-    oscillator.connect(envelope).connect(master)
-    oscillator.start(start); oscillator.stop(Math.min(startTime + duration + .02, start + 1))
-    sources.push(oscillator)
+    const noiseFilter = context.createBiquadFilter(); noiseFilter.type = 'bandpass'; noiseFilter.frequency.value = 380 + normalized.brightness * 54; noiseFilter.Q.value = .6
+    const noiseGain = context.createGain(); noiseGain.gain.value = normalized.density / 100 * .9
+    source.connect(noiseFilter).connect(noiseGain).connect(master)
+    source.start(startTime)
+    sources.push(source)
   }
   return sources
 }
@@ -71,9 +67,10 @@ export function playSoundPreview(description: string, mixer: SoundMixer) {
 /** 离线渲染同一段声音，用于把音效真正加入工程、参与播放与 WAV / MP3 导出。 */
 export async function renderSoundPreview(description: string, mixer: SoundMixer) {
   const sampleRate = 44100
-  const duration = Math.max(.25, Math.min(6, mixer.length)) + .4
+  const normalized = normalizeSoundMixer(mixer)
+  const duration = normalized.length + .5
   const context = new OfflineAudioContext(1, Math.max(1, Math.ceil(duration * sampleRate)), sampleRate)
-  buildSoundGraph(context, description, mixer, 0)
+  buildSoundGraph(context, description, normalized, 0)
   return context.startRendering()
 }
 
@@ -91,11 +88,7 @@ export function decodeSoundClip(clip?: string): { description: string; mixer: So
     const binary = atob(clip.slice(LOCAL_SOUND_CLIP_PREFIX.length))
     const parsed = JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, character => character.charCodeAt(0)))) as { description?: unknown; mixer?: Partial<SoundMixer> }
     if (typeof parsed.description !== 'string' || !parsed.mixer) return null
-    const number = (value: unknown, fallback: number) => typeof value === 'number' && Number.isFinite(value) ? value : fallback
-    return { description: parsed.description, mixer: {
-      length: number(parsed.mixer.length, 2.4), density: number(parsed.mixer.density, 42), brightness: number(parsed.mixer.brightness, 64),
-      space: number(parsed.mixer.space, 78), compact: number(parsed.mixer.compact, 35),
-    } }
+    return { description: parsed.description, mixer: normalizeSoundMixer(parsed.mixer) }
   } catch {
     return null
   }

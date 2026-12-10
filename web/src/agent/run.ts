@@ -1,5 +1,6 @@
 import { apiJson, type ApiOptions } from '../api/client.ts'
 import type { Project } from '../project/model.ts'
+import type { ConfirmedAgentRequirement, ParsedAgentRequirement } from './requirements.ts'
 
 export type AgentRunStatus =
   | 'planning'
@@ -68,6 +69,11 @@ export type EvaluationConstraint =
 export type AgentRunResource = {
   run: AgentRun
   constraints: EvaluationConstraint[]
+  recovery: {
+    policy: 'automatic' | 'manual'
+    attempts: number
+  }
+  requirementContext?: ConfirmedAgentRequirement
   candidateProject?: Project
   approvedProject?: Project
   decision?: 'approved' | 'rejected'
@@ -87,6 +93,7 @@ export type CreateAgentRunInput = {
   instruction: string
   project: Project
   constraints: EvaluationConstraint[]
+  requirementContext?: ParsedAgentRequirement
   agent?: AgentConnection
 }
 

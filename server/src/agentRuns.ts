@@ -11,6 +11,10 @@ import {
 import { inspectProjectTool } from './agent/inspectProjectTool.ts'
 import { noteTools } from './agent/noteTools.ts'
 import {
+  confirmedAgentRequirementSchema,
+  parsedAgentRequirementSchema,
+} from './agent/requirementParser.ts'
+import {
   createAgentPlan,
   type AgentPlannerModel,
   type PlannerResult,
@@ -49,6 +53,7 @@ const createRunSchema = z.object({
   instruction: z.string().trim().min(1).max(500),
   project: projectSchema,
   constraints: evaluationConstraintsSchema,
+  requirementContext: parsedAgentRequirementSchema.optional(),
   agent: agentRunConnectionSchema.optional(),
 }).strict()
 
@@ -74,6 +79,17 @@ export type AgentRunsRouterDependencies = Readonly<{
   now?: () => number
   newId?: () => string
   plannerTimeoutMs?: number
+  recovery?: Readonly<{
+    workerId?: string
+    leaseMs?: number
+    pollMs?: number
+    maxAttempts?: number
+  }>
+}>
+
+export type AgentRunsRouter = express.Router & Readonly<{
+  recoverInterruptedRuns: () => number
+  stopRecoveryPolling: () => void
 }>
 
 type ActiveRun = Readonly<{
@@ -96,6 +112,9 @@ function responseOf(resource: AgentRunResource) {
   return {
     run: resource.run,
     constraints: resource.constraints,
+    ...(resource.requirementContext === undefined
+      ? {}
+      : { requirementContext: resource.requirementContext }),
     ...(resource.candidateProject === undefined
       ? {}
       : { candidateProject: resource.candidateProject }),
@@ -104,6 +123,10 @@ function responseOf(resource: AgentRunResource) {
       : { approvedProject: resource.approvedProject }),
     ...(resource.decision === undefined ? {} : { decision: resource.decision }),
     ...(resource.decidedAt === undefined ? {} : { decidedAt: resource.decidedAt }),
+    recovery: {
+      policy: resource.recoveryPolicy,
+      attempts: resource.recoveryAttempts,
+    },
   }
 }
 
@@ -193,7 +216,7 @@ async function planWithDeadline(
  * 执行在响应 202 后继续进行，客户端通过 GET 轮询 Trace。
  */
 export function agentRunsRouter(dependencies: AgentRunsRouterDependencies) {
-  const router = express.Router()
+  const router = express.Router() as AgentRunsRouter
   const registry = dependencies.registry ?? createDefaultAgentToolRegistry()
   const plan = dependencies.plan ?? createAgentPlan
   const execute = dependencies.execute ?? executeWithRevisions
@@ -206,6 +229,18 @@ export function agentRunsRouter(dependencies: AgentRunsRouterDependencies) {
     )),
   )
   const activeRuns = new Map<string, ActiveRun>()
+  const recovery = dependencies.recovery
+  const recoveryWorkerId = recovery?.workerId ?? crypto.randomUUID()
+  const recoveryLeaseMs = Math.max(1_000, Math.min(300_000, Math.floor(
+    recovery?.leaseMs ?? 10_000,
+  )))
+  const recoveryPollMs = Math.max(250, Math.min(60_000, Math.floor(
+    recovery?.pollMs ?? 1_000,
+  )))
+  const maxRecoveryAttempts = Math.max(1, Math.min(3, Math.floor(
+    recovery?.maxAttempts ?? 1,
+  )))
+  let recoveryPoll: ReturnType<typeof setInterval> | undefined
 
   const runInBackground = async (
     resource: AgentRunResource,
@@ -215,6 +250,20 @@ export function agentRunsRouter(dependencies: AgentRunsRouterDependencies) {
     controller: AbortController,
   ) => {
     const { id } = resource.run
+    const heartbeat = recovery === undefined
+      ? undefined
+      : setInterval(() => {
+          try {
+            dependencies.store.renewExecutionLease(
+              id,
+              recoveryWorkerId,
+              Math.max(0, Math.floor(now())) + recoveryLeaseMs,
+            )
+          } catch {
+            // 后续持久化会把数据库故障转成明确 Run 失败；心跳本身不能击穿进程。
+          }
+        }, Math.max(250, Math.floor(recoveryLeaseMs / 3)))
+    heartbeat?.unref()
     try {
       const planning = await planWithDeadline(
         (signal) => plan(
@@ -290,8 +339,69 @@ export function agentRunsRouter(dependencies: AgentRunsRouterDependencies) {
         now(),
       ))
     } finally {
+      if (heartbeat !== undefined) clearInterval(heartbeat)
+      if (recovery !== undefined) {
+        dependencies.store.releaseExecutionLease(id, recoveryWorkerId)
+      }
       activeRuns.delete(id)
     }
+  }
+
+  const recoverInterruptedRuns = () => {
+    if (recovery === undefined) return 0
+    if (!dependencies.store.hasDatabase()) return 0
+    const currentTime = Math.max(0, Math.floor(now()))
+    const claimed = dependencies.store.claimRecoverableRuns({
+      leaseOwner: recoveryWorkerId,
+      now: currentTime,
+      leaseExpiresAt: currentTime + recoveryLeaseMs,
+      maxAttempts: maxRecoveryAttempts,
+    })
+    dependencies.store.failUnrecoverableRuns({
+      now: currentTime,
+      maxAttempts: maxRecoveryAttempts,
+    })
+    for (const resource of claimed) {
+      if (activeRuns.has(resource.run.id)) continue
+      const controller = new AbortController()
+      activeRuns.set(resource.run.id, { ownerId: resource.ownerId, controller })
+      const access = dependencies.resolvePlanner?.(resource.recoveryConnection) ?? {
+        agentKeyAvailable: false,
+      }
+      queueMicrotask(() => {
+        void runInBackground(
+          resource,
+          resource.sourceProject,
+          resource.constraints,
+          access,
+          controller,
+        )
+      })
+    }
+    return claimed.length
+  }
+
+  const safeRecoverInterruptedRuns = () => {
+    try {
+      return recoverInterruptedRuns()
+    } catch {
+      return 0
+    }
+  }
+
+  Object.defineProperties(router, {
+    recoverInterruptedRuns: { value: safeRecoverInterruptedRuns },
+    stopRecoveryPolling: {
+      value: () => {
+        if (recoveryPoll !== undefined) clearInterval(recoveryPoll)
+        recoveryPoll = undefined
+      },
+    },
+  })
+  if (recovery !== undefined) {
+    queueMicrotask(safeRecoverInterruptedRuns)
+    recoveryPoll = setInterval(safeRecoverInterruptedRuns, recoveryPollMs)
+    recoveryPoll.unref()
   }
 
   router.use(dependencies.auth.requireAccount)
@@ -307,6 +417,19 @@ export function agentRunsRouter(dependencies: AgentRunsRouterDependencies) {
     }
     const ownerId = ownerIdOf(req)
     const createdAt = Math.max(0, Math.floor(now()))
+    const requirementContext = parsed.data.requirementContext
+    if (requirementContext !== undefined) {
+      if (requirementContext.instruction !== parsed.data.instruction) {
+        throw badRequest('确认记录与 Run 指令不一致，请重新解析要求。')
+      }
+      if (requirementContext.blockingIssues.length > 0) {
+        throw badRequest('要求仍有阻塞冲突，不能创建 Agent Run。')
+      }
+      const confirmedConstraints = requirementContext.constraints.map(draft => draft.constraint)
+      if (JSON.stringify(confirmedConstraints) !== JSON.stringify(parsed.data.constraints)) {
+        throw badRequest('确认记录与 Run 约束不一致，请重新解析要求。')
+      }
+    }
     const id = runIdSchema.parse(newId())
     const run = agentRunSchema.parse({
       id,
@@ -321,6 +444,32 @@ export function agentRunsRouter(dependencies: AgentRunsRouterDependencies) {
       ownerId,
       constraints: parsed.data.constraints,
       sourceProject: parsed.data.project,
+      ...(requirementContext === undefined ? {} : {
+        requirementContext: confirmedAgentRequirementSchema.parse({
+          ...requirementContext,
+          confirmedAt: createdAt,
+        }),
+      }),
+      recoveryPolicy: parsed.data.agent?.apiKey ? 'manual' : 'automatic',
+      ...(parsed.data.agent === undefined ? {} : {
+        recoveryConnection: {
+          ...(parsed.data.agent.baseUrl === undefined
+            ? {}
+            : { baseUrl: parsed.data.agent.baseUrl }),
+          ...(parsed.data.agent.model === undefined
+            ? {}
+            : { model: parsed.data.agent.model }),
+          ...(parsed.data.agent.protocol === undefined
+            ? {}
+            : { protocol: parsed.data.agent.protocol }),
+        },
+      }),
+      ...(recovery === undefined ? {} : {
+        executionLease: {
+          owner: recoveryWorkerId,
+          expiresAt: createdAt + recoveryLeaseMs,
+        },
+      }),
     })
     const access = dependencies.resolvePlanner?.(parsed.data.agent) ?? {
       agentKeyAvailable: false,

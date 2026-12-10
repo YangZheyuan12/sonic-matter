@@ -3,8 +3,8 @@
 当前生产环境：
 
 ```text
-https://8.141.109.141/         -> Nginx :443 -> Node :8088
-http://8.141.109.141/          -> 308 跳转 HTTPS
+https://your-host.example/     -> Nginx :443 -> Node :8088
+http://your-host.example/      -> 308 跳转 HTTPS
 127.0.0.1:8088                -> Node 内网监听（不对公网开放）
 /api/*                         -> 同一个 Node 进程
 /generated/*                   -> server/generated
@@ -54,7 +54,7 @@ WEB_DIST_DIR=/opt/sonic-matter/web/dist
 DATA_DIR=/opt/sonic-matter/server/generated
 PROJECTS_DIR=/opt/sonic-matter/server/projects
 AUTH_DIR=/opt/sonic-matter/server/auth
-AUTH_ORIGIN=https://8.141.109.141
+AUTH_ORIGIN=https://your-host.example
 NODE_ENV=production
 ```
 
@@ -179,12 +179,12 @@ curl -I http://127.0.0.1/
 服务器外部：
 
 ```powershell
-curl.exe -kfsS https://8.141.109.141/api/health
-curl.exe -kI https://8.141.109.141/
-curl.exe -I http://8.141.109.141/
+curl.exe -fsS https://your-host.example/api/health
+curl.exe -I https://your-host.example/
+curl.exe -I http://your-host.example/
 ```
 
-期望健康接口包含 `"ok":true`，HTTPS 页面返回 HTTP 200，HTTP 入口返回 308。IP 证书受客户端兼容性影响，排错命令使用 `-k`；浏览器访问时仍会校验证书。
+期望健康接口包含 `"ok":true`，HTTPS 页面返回 HTTP 200，HTTP 入口返回 308。请为实际域名配置有效证书；浏览器和排错命令都应正常完成证书校验。
 
 ## 回滚
 

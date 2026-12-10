@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { encodeSoundClip, type SoundMixer } from './sfxPreview.ts'
+import { DEFAULT_SOUND_MIXER } from './synth.ts'
 import type { Clip, Note, Project, Track } from '../project/model.ts'
 import { playProjectAudio, renderProjectAudio, stopProjectAudio } from './projectAudio.ts'
 
@@ -161,7 +162,7 @@ test('普通 MIDI 轨仍然按音高合成，鼓组音色不会串到旋律轨',
 
 // —— item 7 音频片段：一处素材可以摆多次、可以裁剪入点、可以带淡入淡出 ——
 
-const mixer: SoundMixer = { length: 2.4, density: 42, brightness: 64, space: 78, compact: 35 }
+const mixer: SoundMixer = { ...DEFAULT_SOUND_MIXER, length: 2.4, density: 42, brightness: 64, space: 78, compact: 35 }
 const sfx = encodeSoundClip('远处冰层断裂', mixer)
 const clip = (over: Partial<Clip>): Clip => ({ id: 'clip-1', source: sfx, start: 0, offset: 0, duration: 2, fadeIn: 0, fadeOut: 0, gain: 1, ...over })
 const audioProject = (clips: Clip[], over: Partial<Track> = {}) => project([{

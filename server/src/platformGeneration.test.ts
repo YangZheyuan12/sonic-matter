@@ -4,24 +4,27 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
+import { randomBytes } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
-import { AuthStore, SESSION_TTL_MS } from './authStore.ts'
+import { AuthStore, createRandomPassword, SESSION_TTL_MS } from './authStore.ts'
 import { ServiceConfigStore } from './serviceConfigStore.ts'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'sonic-platform-'))
-const encryptionKey = 'c'.repeat(64)
+const encryptionKey = randomBytes(32).toString('hex')
+const legacyReplicateToken = createRandomPassword()
+const legacyElevenLabsKey = createRandomPassword()
 Object.assign(process.env, {
   SONIC_MATTER_TEST: '1', NODE_ENV: 'development', LOG_LEVEL: 'error',
   AUTH_DIR: path.join(dir, 'auth'), PROJECTS_DIR: path.join(dir, 'projects'), DATA_DIR: path.join(dir, 'generated'),
-  SONIC_CONFIG_KEY: encryptionKey, OPENAI_API_KEY: '', REPLICATE_API_TOKEN: 'ignored-legacy-replicate', ELEVENLABS_API_KEY: 'ignored-legacy-elevenlabs',
+  SONIC_CONFIG_KEY: encryptionKey, OPENAI_API_KEY: '', REPLICATE_API_TOKEN: legacyReplicateToken, ELEVENLABS_API_KEY: legacyElevenLabsKey,
   CORS_ORIGIN: '', AUTH_ORIGIN: '', PROVIDER_RETRY_ATTEMPTS: '1',
   SFX_DAILY_LIMIT: '1000', GENERATION_RATE_PER_MINUTE: '1000', GENERATION_MAX_CONCURRENT: '2',
 })
 delete process.env.SERVE_WEB
 const accounts = new AuthStore(process.env.AUTH_DIR!)
-accounts.initializeFixedAccounts({ admin: 'platform-admin-password', user: 'platform-user-password' })
+accounts.initializeFixedAccounts({ admin: createRandomPassword(), user: createRandomPassword() })
 const config = new ServiceConfigStore(process.env.AUTH_DIR!, encryptionKey)
-const token = 'test-platform-elevenlabs-secret'
+const token = createRandomPassword()
 const { app, closeStores } = await import('./index.ts')
 const server = app.listen(0, '127.0.0.1')
 let base = ''
@@ -81,9 +84,10 @@ test('有会话仍拒绝跨站、缺少保护头、非 JSON 和客户端供应�
   const invalidHeaders: Record<string, string>[] = [{ 'x-sonic-auth': '' }, { origin: 'https://evil.example' }, { 'sec-fetch-site': 'cross-site' }]
   for (const headers of invalidHeaders) assert.equal((await post('/api/sfx/generate', payload, user, headers)).status, 403)
   assert.equal((await post('/api/sfx/generate', payload, user, { 'content-type': 'text/plain' })).status, 400)
-  const response = await post('/api/sfx/generate', { ...payload, sfx: { apiKey: 'malicious-secret', baseUrl: 'https://evil.example', model: 'other-model' } }, user)
+  const injectedSecret = createRandomPassword()
+  const response = await post('/api/sfx/generate', { ...payload, sfx: { apiKey: injectedSecret, baseUrl: 'https://evil.example', model: 'other-model' } }, user)
   assert.equal(response.status, 400)
-  assert.equal((await response.text()).includes('malicious-secret'), false)
+  assert.equal((await response.text()).includes(injectedSecret), false)
   assert.equal(calls.length, 0)
 })
 
@@ -119,10 +123,11 @@ test('管理员和使用者都能使用加密密钥生成音效，密钥只发�
 
 test('更新与清除 ElevenLabs 密钥立即生效', async () => {
   const user = cookie('user')
-  config.update({ elevenlabs: 'rotated-platform-test-key' })
+  const rotatedToken = createRandomPassword()
+  config.update({ elevenlabs: rotatedToken })
   calls.length = 0
   assert.equal((await post('/api/sfx/generate', payload, user)).status, 200)
-  assert.equal(new Headers(calls[0].init.headers).get('xi-api-key'), 'rotated-platform-test-key')
+  assert.equal(new Headers(calls[0].init.headers).get('xi-api-key'), rotatedToken)
   config.update({ elevenlabs: null })
   calls.length = 0
   assert.equal((await post('/api/sfx/generate', payload, user)).status, 503)

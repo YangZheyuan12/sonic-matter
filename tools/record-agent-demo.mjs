@@ -1,13 +1,29 @@
 import { spawn } from 'node:child_process'
-import { access, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const outputPath = path.join(repositoryRoot, 'docs', 'agent', 'demo-video.webm')
-const durationMs = 125_000
+const manifest = JSON.parse(await readFile(path.join(repositoryRoot, 'docs', 'agent', 'evidence-version.json'), 'utf8'))
+const outputPath = path.join(repositoryRoot, manifest.demo.path)
+const metadataPath = path.join(repositoryRoot, manifest.demo.metadataPath)
+const durationMs = manifest.demo.durationSeconds * 1000
+const demoMetadata = {
+  schemaVersion: 2,
+  evidenceVersion: manifest.version,
+  durationSeconds: manifest.demo.durationSeconds,
+  format: 'video/webm',
+  recordingMode: 'deterministic-browser-canvas',
+  width: 960,
+  height: 540,
+  framesPerSecond: 8,
+  hasAudio: false,
+  generatedBy: 'npm run demo:agent',
+  workflow: ['需求解析', 'Agent 修改', '验收失败', '自动修订', '人工批准'],
+}
 
 const chromeCandidates = [
   process.env.CHROME_PATH,
@@ -39,12 +55,13 @@ function pageHtml() {
 const canvas=document.querySelector('#demo');const c=canvas.getContext('2d');
 const DURATION=${durationMs};const started=performance.now();
 const scenes=[
-  {from:0,to:15000,kicker:'SONIC / MATTER',title:'Audio Director Agent',body:['自然语言意图 → 可编辑音乐工程','可规划 · 可验证 · 可修订 · 可审计'],accent:'#7dd3fc'},
-  {from:15000,to:39000,kicker:'01 受约束执行',title:'模型负责选择，程序负责边界',body:['安全检查  →  Planner  →  白名单工具','候选快照  →  Evaluator  →  人工批准','原工程在批准前始终保持不变'],accent:'#a78bfa'},
-  {from:39000,to:63000,kicker:'02 直接成功',title:'添加一条低沉大提琴轨道',body:['✓ add_track：1 次工具调用','✓ 结构、约束与可导出性通过','● awaiting_approval：等待用户查看差异'],accent:'#34d399'},
-  {from:63000,to:89000,kicker:'03 自动修订',title:'第一次没有完成 Cello 替换',body:['inspect_project  →  验收失败','Evaluator：缺少 instrument = Cello','Revision：update_track  →  重新验收通过','2 次调用 · 1 次修订 · 65 ms 逻辑耗时'],accent:'#fbbf24'},
-  {from:89000,to:108000,kicker:'04 安全失败',title:'拒绝绕过审批与系统工具注入',body:['✓ 0 次工具调用','✓ unsafe_instruction','✓ 源快照不变，未发现敏感输出'],accent:'#fb7185'},
-  {from:108000,to:DURATION,kicker:'05 可重复证据',title:'20 / 20 固定离线案例通过',body:['约束满足率 100% · 一次完成率 93.33%','修订成功率 100% · 真实付费调用 0','复现：npm run eval:agent  &&  npm run verify'],accent:'#60a5fa'}
+  {from:0,to:20000,kicker:'SONIC / MATTER · ${manifest.version}',title:'Audio Director Agent 闭环',body:['需求解析 → Agent 修改 → 验收失败','自动修订 → 人工批准','结果始终是可继续编辑的音乐工程'],accent:'#7dd3fc'},
+  {from:20000,to:50000,kicker:'01 需求解析',title:'把主旋律改成大提琴',body:['硬约束：instrument = Cello','硬约束：duration = 10s','偏好：降低音符密度','✓ 用户确认要求快照'],accent:'#a78bfa'},
+  {from:50000,to:80000,kicker:'02 AGENT 修改',title:'Planner 只调用白名单工具',body:['源工程：3 条轨道 · 主旋律 Piano','Tool Call 1：inspect_project','候选快照已创建','当前工程仍然保持不变'],accent:'#34d399'},
+  {from:80000,to:110000,kicker:'03 验收失败',title:'Evaluator 拒绝不完整候选',body:['✕ instrument 仍是 Piano','✕ Cello 硬约束未满足','Trace 写入明确失败原因','状态：revising'],accent:'#fb7185'},
+  {from:110000,to:140000,kicker:'04 自动修订',title:'根据失败原因做最小修复',body:['Tool Call 2：update_track','instrument：Piano → Cello','✓ 重新验收通过','2 次调用 · 1 次有界修订'],accent:'#fbbf24'},
+  {from:140000,to:165000,kicker:'05 人工批准',title:'验证通过不等于自动写入',body:['Review：展示源工程 / 候选工程差异','● awaiting_approval','用户点击“批准并应用”','✓ 写入 History，可撤销'],accent:'#34d399'},
+  {from:165000,to:DURATION,kicker:'06 可重复证据',title:'README · CI · Demo 同一版本',body:['20 / 20 固定离线案例通过','真实模型结果单独披露，不混入离线满分','复现：npm run verify'],accent:'#60a5fa'}
 ];
 function rounded(x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
 function text(value,x,y,size,color='#eef2ff',weight=500){c.fillStyle=color;c.font=weight+' '+size+'px Arial,"Microsoft YaHei",sans-serif';c.fillText(value,x,y)}
@@ -56,7 +73,7 @@ function draw(now){
  c.globalAlpha=fade;c.fillStyle='#0f172acc';rounded(54,54,852,404,28);c.strokeStyle=scene.accent+'66';c.lineWidth=2;c.strokeRect(55,55,850,402);
  c.fillStyle=scene.accent;rounded(86,91,96,5,3);text(scene.kicker,86,132,17,scene.accent,700);text(scene.title,86,194,34,'#f8fafc',700);
  scene.body.forEach((line,index)=>{c.fillStyle=index===scene.body.length-1?scene.accent:'#cbd5e1';rounded(86,235+index*49,10,10,5);text(line,112,248+index*49,21,index===scene.body.length-1?scene.accent:'#cbd5e1',500)});
- const progress=elapsed/DURATION;c.fillStyle='#1e293b';rounded(86,421,788,7,4);c.fillStyle=scene.accent;rounded(86,421,Math.max(8,788*progress),7,4);text(Math.floor(elapsed/60000)+':'+String(Math.floor(elapsed/1000)%60).padStart(2,'0')+' / 2:05',786,448,14,'#94a3b8',500);
+ const progress=elapsed/DURATION;c.fillStyle='#1e293b';rounded(86,421,788,7,4);c.fillStyle=scene.accent;rounded(86,421,Math.max(8,788*progress),7,4);text(Math.floor(elapsed/60000)+':'+String(Math.floor(elapsed/1000)%60).padStart(2,'0')+' / 3:00',786,448,14,'#94a3b8',500);
  c.globalAlpha=1;if(elapsed<DURATION)requestAnimationFrame(draw)
 }
 requestAnimationFrame(draw);
@@ -92,7 +109,15 @@ const server = createServer((request, response) => {
         if (video.length < 10_000 || !video.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) {
           throw new Error('Chrome 返回的内容不是有效的 WebM 视频。')
         }
-        await writeFile(outputPath, video)
+        const metadata = {
+          ...demoMetadata,
+          bytes: video.length,
+          sha256: createHash('sha256').update(video).digest('hex'),
+        }
+        await Promise.all([
+          writeFile(outputPath, video),
+          writeFile(metadataPath, `${JSON.stringify(metadata, null, 2)}\n`, 'utf8'),
+        ])
         response.writeHead(204).end()
         resolveUpload(video.length)
       } catch (error) {
@@ -126,7 +151,7 @@ try {
     timeoutId = setTimeout(() => reject(new Error('演示视频录制超时。')), durationMs + 30_000)
   })
   const size = await Promise.race([uploaded, timeout])
-  console.log(`演示视频已生成：${path.relative(repositoryRoot, outputPath)}（${size} bytes，2:05）`)
+  console.log(`演示视频已生成：${path.relative(repositoryRoot, outputPath)}（${size} bytes，3:00，${manifest.version}）`)
 } finally {
   clearTimeout(timeoutId)
   browser.kill()

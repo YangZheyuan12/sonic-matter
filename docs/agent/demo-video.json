@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "evidenceVersion": "agent-evidence-v1",
+  "durationSeconds": 180,
+  "format": "video/webm",
+  "recordingMode": "deterministic-browser-canvas",
+  "width": 960,
+  "height": 540,
+  "framesPerSecond": 8,
+  "hasAudio": false,
+  "generatedBy": "npm run demo:agent",
+  "workflow": [
+    "需求解析",
+    "Agent 修改",
+    "验收失败",
+    "自动修订",
+    "人工批准"
+  ],
+  "bytes": 1760193,
+  "sha256": "cf5e00fd73349c38a786779f8da8deacf5a7d02555b5635842e361d622be251a"
+}

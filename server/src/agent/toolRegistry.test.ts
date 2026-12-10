@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import {
   AgentToolRegistrationError,
@@ -130,9 +131,10 @@ test('返回值也必须通过输出 Schema', async () => {
 
 test('执行异常会转换为统一的可重试错误且不泄露内部信息', async () => {
   const registry = new AgentToolRegistry()
+  const secret = randomBytes(24).toString('base64url')
   registry.register(
     addTool(() => {
-      throw new Error('database-password=secret')
+      throw new Error(`database-password=${secret}`)
     }),
   )
 
@@ -144,7 +146,7 @@ test('执行异常会转换为统一的可重试错误且不泄露内部信息',
     message: '工具 add_numbers 执行失败。',
     retryable: true,
   })
-  assert.equal(result.error.message.includes('secret'), false)
+  assert.equal(result.error.message.includes(secret), false)
 })
 
 test('执行前已取消时不会调用工具', async () => {

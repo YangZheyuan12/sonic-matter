@@ -23,6 +23,7 @@ import {
   sortNotes,
   summarizeSelection,
   toggleSelection,
+  velocityFromLanePosition,
   type NoteWindow,
 } from './notes.ts'
 import type { Note } from './model.ts'
@@ -136,6 +137,14 @@ test('setVelocity 统一力度并忽略没有变化的部分', () => {
   assert.deepEqual(setVelocity(base, ['a', 'b'], 64).map(item => item.velocity), [64, 64])
   assert.deepEqual(setVelocity(base, ['a'], 900).map(item => item.velocity), [127])
   assert.deepEqual(setVelocity(base, ['a'], 90), [])
+})
+
+test('力度轨把顶部、中央和底部位置映射为 127、64 和 1', () => {
+  assert.equal(velocityFromLanePosition(100, 100, 200), 127)
+  assert.equal(velocityFromLanePosition(200, 100, 200), 64)
+  assert.equal(velocityFromLanePosition(300, 100, 200), 1)
+  assert.equal(velocityFromLanePosition(30, 100, 200), 127)
+  assert.equal(velocityFromLanePosition(400, 100, 200), 1)
 })
 
 test('mergeNotes 把补丁合并回原列表并按时间排序', () => {

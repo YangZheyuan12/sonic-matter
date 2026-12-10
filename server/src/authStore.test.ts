@@ -45,19 +45,19 @@ test('跨 IP 尝试仍受账号限流约束，会话数量有上限', t => {
 
 test('固定账号初始化只创建 admin 和 user，并且重复运行不重置密码', () => {
   const dir = tempAuthDir()
-  const adminPassword = 'admin-password-2026!'
-  const userPassword = 'user-password-2026!'
+  const adminPassword = createRandomPassword()
+  const userPassword = createRandomPassword()
   const first = new AuthStore(dir)
   const created = first.initializeFixedAccounts({ admin: adminPassword, user: userPassword })
   assert.deepEqual(created.created, ['admin', 'user'])
   assert.deepEqual(created.accounts.map(account => [account.username, account.role]), [['admin', 'admin'], ['user', 'user']])
   assert.equal(first.verifyPassword('admin', adminPassword), true)
   assert.equal(first.verifyPassword('user', userPassword), true)
-  assert.equal(first.verifyPassword('user', 'wrong-password'), false)
+  assert.equal(first.verifyPassword('user', createRandomPassword()), false)
   first.close()
 
   const second = new AuthStore(dir)
-  const repeated = second.initializeFixedAccounts({ admin: 'a-different-password-2026!', user: 'a-different-password-2026!' })
+  const repeated = second.initializeFixedAccounts({ admin: createRandomPassword(), user: createRandomPassword() })
   assert.deepEqual(repeated.created, [])
   assert.equal(second.verifyPassword('admin', adminPassword), true)
   assert.equal(second.verifyPassword('user', userPassword), true)
@@ -69,7 +69,7 @@ test('固定账号初始化只创建 admin 和 user，并且重复运行不重�
 test('缺少新账号密码时拒绝初始化，不写入半个账号', () => {
   const dir = tempAuthDir()
   const store = new AuthStore(dir)
-  assert.throws(() => store.initializeFixedAccounts({ admin: 'admin-password-2026!' }), /user.*密码/)
+  assert.throws(() => store.initializeFixedAccounts({ admin: createRandomPassword() }), /user.*密码/)
   assert.deepEqual(store.listAccounts(), [])
   store.close()
   rmSync(dir, { recursive: true, force: true })
@@ -80,7 +80,7 @@ test('凭据落盘失败时回滚账号事务', () => {
   const store = new AuthStore(dir)
   assert.throws(
     () => store.initializeFixedAccounts(
-      { admin: 'admin-password-2026!', user: 'user-password-2026!' },
+      { admin: createRandomPassword(), user: createRandomPassword() },
       () => { throw new Error('模拟凭据写入失败') },
     ),
     /模拟凭据写入失败/,

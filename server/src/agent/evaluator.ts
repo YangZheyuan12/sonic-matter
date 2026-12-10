@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { projectSchema } from '../projectSchema.ts'
+import { normalizeInstrument } from './instrumentNormalization.ts'
 
 const constraintIdSchema = z
   .string()
@@ -232,16 +233,12 @@ function schemaIssues(error: z.ZodError) {
   }))
 }
 
-function normalizedInstrument(value: string): string {
-  return value.trim().normalize('NFKC').toLowerCase()
-}
-
 function projectInstruments(project: Project): string[] {
   const seen = new Set<string>()
   const instruments: string[] = []
   for (const track of project.tracks) {
     const instrument = track.instrument.trim()
-    const normalized = normalizedInstrument(instrument)
+    const normalized = normalizeInstrument(instrument).value
     if (!seen.has(normalized)) {
       seen.add(normalized)
       instruments.push(instrument)
@@ -276,9 +273,9 @@ function instrumentRule(
   >,
 ): EvaluationRuleResult {
   const instruments = projectInstruments(project)
-  const expected = normalizedInstrument(constraint.instrument)
+  const expected = normalizeInstrument(constraint.instrument).value
   const matchCount = project.tracks.filter(
-    (track) => normalizedInstrument(track.instrument) === expected,
+    (track) => normalizeInstrument(track.instrument).value === expected,
   ).length
   const required = constraint.type === 'required_instrument'
   const passed = required ? matchCount > 0 : matchCount === 0

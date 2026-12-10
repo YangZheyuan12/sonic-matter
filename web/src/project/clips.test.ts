@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { encodeSoundClip, type SoundMixer } from '../audio/sfxPreview.ts'
+import { DEFAULT_SOUND_MIXER } from '../audio/synth.ts'
 import { CLIP_MIN_DURATION, LOCAL_SOUND_CLIP_PREFIX, type Clip, type Project, type Track } from './model.ts'
 import {
   clipAt,
@@ -20,7 +21,7 @@ import {
 
 // 与源码同目录，用 Node 自带的测试运行器执行：node --test "src/**/*.test.ts"
 
-const mixer: SoundMixer = { length: 3.2, density: 42, brightness: 64, space: 78, compact: 35 }
+const mixer: SoundMixer = { ...DEFAULT_SOUND_MIXER, length: 3.2, density: 42, brightness: 64, space: 78, compact: 35 }
 const clip = (over: Partial<Clip> = {}): Clip => ({ id: 'clip-1', source: '/generated/a.wav', start: 1, offset: 0, duration: 2, fadeIn: 0, fadeOut: 0, gain: 1, ...over })
 const audioTrack = (over: Partial<Track> = {}): Track => ({ id: 'ai-music', name: 'AI 生成音频', kind: 'audio', instrument: 'Audio Model', color: '#c4b5fd', clips: [clip()], gain: .8, ...over })
 const project = (track: Track): Project => ({ title: '测试', tempo: 92, key: 'C', duration: 10, tracks: [track] })

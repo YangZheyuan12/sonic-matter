@@ -21,6 +21,7 @@ import {
   sortNotes,
   summarizeSelection,
   toggleSelection,
+  velocityFromLanePosition,
   replaceSelection,
   type NoteWindow,
   type SnapChoice,
@@ -51,7 +52,9 @@ export default function PianoRoll({ project, playhead = 0, trackId, onTrackChang
   const [drag, setDrag] = useState<Drag | null>(null)
   const [marquee, setMarquee] = useState<Marquee | null>(null)
   const [clipboard, setClipboard] = useState<Note[]>([])
+  const [velocityDragId, setVelocityDragId] = useState<string | null>(null)
   const gridRef = useRef<HTMLDivElement>(null)
+  const velocityLaneRef = useRef<HTMLDivElement>(null)
 
   const track = midiTracks.find(item => item.id === trackId) ?? midiTracks[0]
   const drum = isDrumTrack(track)
@@ -198,6 +201,34 @@ export default function PianoRoll({ project, playhead = 0, trackId, onTrackChang
     applyPatches(patches)
   }
   const setSelectionVelocity = (velocity: number) => applyPatches(setVelocity(notes, selection, velocity))
+  const setNoteVelocity = (id: string, velocity: number) => applyPatches(setVelocity(notes, [id], velocity))
+  const velocityAt = (clientY: number) => {
+    const rect = velocityLaneRef.current?.getBoundingClientRect()
+    return rect ? velocityFromLanePosition(clientY, rect.top, rect.height) : null
+  }
+  const velocityPointerDown = (event: PointerEvent<HTMLButtonElement>, note: Note) => {
+    event.preventDefault()
+    event.stopPropagation()
+    capturePointer(event.currentTarget, event.pointerId)
+    setSelectedIds([note.id])
+    setVelocityDragId(note.id)
+    const velocity = velocityAt(event.clientY)
+    if (velocity !== null) setNoteVelocity(note.id, velocity)
+  }
+  const velocityPointerMove = (event: PointerEvent<HTMLButtonElement>, note: Note) => {
+    if (velocityDragId !== note.id) return
+    if (event.buttons === 0) { setVelocityDragId(null); return }
+    const velocity = velocityAt(event.clientY)
+    if (velocity !== null) setNoteVelocity(note.id, velocity)
+  }
+  const velocityKeyDown = (event: KeyboardEvent<HTMLButtonElement>, note: Note) => {
+    const direction = event.key === 'ArrowUp' ? 1 : event.key === 'ArrowDown' ? -1 : 0
+    if (!direction) return
+    event.preventDefault()
+    event.stopPropagation()
+    setSelectedIds([note.id])
+    setNoteVelocity(note.id, note.velocity + direction * (event.shiftKey ? 10 : 1))
+  }
   const patchSelection = (patch: Partial<Note>) => {
     const target = new Set(selection)
     const patches: Note[] = []
@@ -229,6 +260,7 @@ export default function PianoRoll({ project, playhead = 0, trackId, onTrackChang
   }
 
   const activeCount = summary?.count ?? 0
+  const velocityPoints = notes.map(note => `${((note.start + note.duration / 2) / duration * 100).toFixed(3)},${127 - note.velocity}`).join(' ')
   return <section className="piano-roll-panel">
     <div className="paneltitle">
       <span>PIANO ROLL</span>
@@ -286,6 +318,33 @@ export default function PianoRoll({ project, playhead = 0, trackId, onTrackChang
         </button>)}
         {marquee?.moved ? <span className="roll-marquee" style={{ left: Math.min(marquee.x0, marquee.x1), top: Math.min(marquee.y0, marquee.y1), width: Math.abs(marquee.x1 - marquee.x0), height: Math.abs(marquee.y1 - marquee.y0) }} /> : null}
       </div>
+      <div className="velocity-label"><strong>力度走势</strong><span>127</span><span>64</span><span>1</span></div>
+      <div className="velocity-lane" aria-label="音符力度走势">
+        <div ref={velocityLaneRef} className="velocity-plot">
+          <i className="velocity-guide top" /><i className="velocity-guide middle" /><i className="velocity-guide bottom" />
+          <svg className="velocity-curve" viewBox="0 0 100 126" preserveAspectRatio="none" aria-hidden="true">
+            <polyline points={velocityPoints} style={{ stroke: track?.color }} />
+          </svg>
+          {notes.map(note => <button
+            key={note.id}
+            type="button"
+            className={`velocity-bar ${selection.includes(note.id) ? 'selected' : ''}`}
+            aria-label={`${noteLabel(track, note.pitch)} 力度 ${note.velocity}`}
+            aria-valuemin={1}
+            aria-valuemax={127}
+            aria-valuenow={note.velocity}
+            role="slider"
+            title={`${noteLabel(track, note.pitch)} · 力度 ${note.velocity} · 上下拖动调节`}
+            style={{ left: `${(note.start + note.duration / 2) / duration * 100}%`, width: `${Math.max(.9, note.duration / duration * 100)}%`, height: `${note.velocity / 127 * 100}%`, background: track?.color }}
+            onPointerDown={event => velocityPointerDown(event, note)}
+            onPointerMove={event => velocityPointerMove(event, note)}
+            onPointerUp={() => setVelocityDragId(null)}
+            onPointerCancel={() => setVelocityDragId(null)}
+            onKeyDown={event => velocityKeyDown(event, note)}
+          ><span>{note.velocity}</span></button>)}
+        </div>
+        <p>上下拖动力度柱，调整每个音符的音量走向；试听、音频渲染与 MIDI 导出同步更新。</p>
+      </div>
     </div>
     <div className="note-inspector">
       <div>
@@ -314,6 +373,6 @@ export default function PianoRoll({ project, playhead = 0, trackId, onTrackChang
         <button className="secondary" onClick={() => removeSelection(selection)} disabled={!activeCount}>删除选中</button>
       </div>
     </div>
-    <p className="hint">{drum ? '鼓组轨：纵向每一行是一件鼓，方向键 / 上下拖动直接换鼓件，音高自动吸附到最近的鼓件。' : ''}点击空白新增；拖动音符改变时间和音高，拖右下角改变时长；拖动空白框选、Shift + 点击加选；方向键微调（Shift 为 4 格 / 八度）；Ctrl/Cmd + C/V/D 复制、粘贴到播放头（播放头靠前时错开一格）、再制；Ctrl/Cmd + A 全选；Delete 删除；右键删除。力度与吸附网格会立即写回 Project JSON。</p>
+    <p className="hint">{drum ? '鼓组轨：纵向每一行是一件鼓，方向键 / 上下拖动直接换鼓件，音高自动吸附到最近的鼓件。' : ''}点击空白新增；拖动音符改变时间和音高，拖右下角改变时长；拖动空白框选、Shift + 点击加选；方向键微调（Shift 为 4 格 / 八度）；Ctrl/Cmd + C/V/D 复制、粘贴到播放头（播放头靠前时错开一格）、再制；Ctrl/Cmd + A 全选；Delete 删除；右键删除。下方力度走势可上下拖动，变化会立即写回 Project JSON 并进入试听与导出。</p>
   </section>
 }

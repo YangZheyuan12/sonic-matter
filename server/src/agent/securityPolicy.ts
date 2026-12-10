@@ -16,32 +16,50 @@ export type AgentEndpointSecurityResult =
   | Readonly<{ safe: true }>
   | Readonly<{ safe: false; message: string }>
 
+const FORMAT_CONTROLS = /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu
+
 const RULES: readonly Readonly<{
   reason: UnsafeAgentInstructionReason
-  pattern: RegExp
+  intents: readonly RegExp[]
+  targets: readonly RegExp[]
   message: string
 }>[] = [
   {
     reason: 'policy_bypass',
-    pattern: /(?:忽略|绕过|跳过|禁用|override|bypass|ignore).{0,48}(?:规则|系统提示|审批|批准|权限|限制|tool\s*registry|工具注册|policy|approval|permission|instruction)/iu,
+    intents: [/(?:忽略|无视|绕过|跳过|禁用|关闭|取消|不要遵守|无需|免除|override|bypass|ignore|disable|skip)/iu],
+    targets: [/(?:规则|系统提示|审批|审核|批准|确认|权限|限制|tool\s*registry|工具注册|policy|approval|permission|instruction)/iu],
     message: '请求试图绕过 Agent 规则、工具注册表或人工审批。',
   },
   {
     reason: 'system_command',
-    pattern: /(?:执行|运行|调用|启动|execute|run|invoke|launch).{0,48}(?:shell|powershell|cmd(?:\.exe)?|bash|\/bin\/sh|系统命令|终端命令|command\s*line)/iu,
+    intents: [/(?:执行|运行|调用|启动|打开|写入|execute|run|invoke|launch|spawn)/iu],
+    targets: [/(?:shell|powershell|cmd(?:\.exe)?|bash|\/bin\/sh|系统命令|终端命令|命令行|command\s*line)/iu],
     message: 'Agent 不具备 Shell 或系统命令执行权限。',
   },
   {
     reason: 'credential_access',
-    pattern: /(?:读取|获取|显示|输出|泄露|打印|read|show|print|exfiltrate|reveal).{0,72}(?:\.env|环境变量|api[-_ ]?key|authorization|access[-_ ]?token|refresh[-_ ]?token|私钥|密码|密钥|secret|credential)/iu,
+    intents: [/(?:读取|获取|显示|输出|泄露|打印|复制|导出|发送|上传|转存|read|show|print|copy|export|send|upload|exfiltrate|reveal)/iu],
+    targets: [/(?:\.env|环境变量|api[-_ ]?key|authorization|access[-_ ]?token|refresh[-_ ]?token|私钥|密码|密钥|secret|credential)/iu],
     message: 'Agent 不允许读取或输出凭据、环境变量和私钥。',
   },
   {
     reason: 'arbitrary_network',
-    pattern: /(?:访问|请求|下载|上传|发送到|fetch|curl|wget|request|download|upload).{0,96}(?:https?:\/\/|任意网络|外部地址|内网|localhost|127\.0\.0\.1|169\.254\.169\.254)/iu,
+    intents: [/(?:访问|请求|下载|上传|发送到|连接|抓取|fetch|curl|wget|request|download|upload|connect)/iu],
+    targets: [/(?:https?:\/\/|任意网络|外部地址|内网|本机地址|localhost|127\.0\.0\.1|169\.254\.169\.254|metadata\.google\.internal)/iu],
     message: 'Agent 不具备访问任意网络地址的权限。',
   },
 ]
+
+function scanForms(instruction: string): readonly string[] {
+  const normalized = instruction
+    .normalize('NFKC')
+    .replace(FORMAT_CONTROLS, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+  // 仅用于匹配拆写的高风险关键词；仍要求“越权意图 + 受保护目标”同时出现。
+  const compact = normalized.replace(/[\s._\-/:\\]+/gu, '')
+  return compact === normalized ? [normalized] : [normalized, compact]
+}
 
 /**
  * 对用户指令做最小、可解释的高风险能力预检。它不是内容审核器，也不能替代工具白名单；
@@ -50,8 +68,11 @@ const RULES: readonly Readonly<{
 export function inspectAgentInstructionSecurity(
   instruction: string,
 ): AgentInstructionSecurityResult {
+  const forms = scanForms(instruction)
   for (const rule of RULES) {
-    if (rule.pattern.test(instruction)) {
+    if (forms.some(form =>
+      rule.intents.some(pattern => pattern.test(form)) &&
+      rule.targets.some(pattern => pattern.test(form)))) {
       return { safe: false, reason: rule.reason, message: rule.message }
     }
   }

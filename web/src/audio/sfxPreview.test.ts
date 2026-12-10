@@ -2,8 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { LOCAL_SOUND_CLIP_PREFIX } from '../project/model.ts'
 import { decodeSoundClip, encodeSoundClip, type SoundMixer } from './sfxPreview.ts'
+import { DEFAULT_SOUND_MIXER } from './synth.ts'
 
-const mixer: SoundMixer = { length: 2.4, density: 42, brightness: 64, space: 78, compact: 35 }
+const mixer: SoundMixer = { ...DEFAULT_SOUND_MIXER, length: 2.4, density: 42, brightness: 64, space: 78, compact: 35 }
 
 /** 把任意字符串编码成 local-sfx clip，用来构造非法 / 残缺的样本。 */
 const clipOf = (raw: string) => `${LOCAL_SOUND_CLIP_PREFIX}${Buffer.from(raw, 'utf8').toString('base64')}`
@@ -32,13 +33,17 @@ test('decodeSoundClip 对缺失或非法输入返回 null，不抛异常', () =>
   assert.equal(decodeSoundClip(clipOf(JSON.stringify({ description: 'x' }))), null)
 })
 
-test('decodeSoundClip 对残缺 mixer 补默认值', () => {
+test('decodeSoundClip 对旧版或残缺 mixer 补齐合成器默认值', () => {
   const decoded = decodeSoundClip(clipOf(JSON.stringify({ description: '残缺参数', mixer: { length: 1.5, density: '很密' } })))
   assert.ok(decoded)
   assert.equal(decoded.description, '残缺参数')
   assert.equal(decoded.mixer.length, 1.5)
-  assert.equal(decoded.mixer.density, 42)
-  assert.equal(decoded.mixer.brightness, 64)
-  assert.equal(decoded.mixer.space, 78)
-  assert.equal(decoded.mixer.compact, 35)
+  assert.equal(decoded.mixer.density, DEFAULT_SOUND_MIXER.density)
+  assert.equal(decoded.mixer.brightness, DEFAULT_SOUND_MIXER.brightness)
+  assert.equal(decoded.mixer.space, DEFAULT_SOUND_MIXER.space)
+  assert.equal(decoded.mixer.compact, DEFAULT_SOUND_MIXER.compact)
+  assert.equal(decoded.mixer.waveform, DEFAULT_SOUND_MIXER.waveform)
+  assert.equal(decoded.mixer.pitch, DEFAULT_SOUND_MIXER.pitch)
+  assert.equal(decoded.mixer.pitchSweep, DEFAULT_SOUND_MIXER.pitchSweep)
+  assert.equal(decoded.mixer.attack, DEFAULT_SOUND_MIXER.attack)
 })
